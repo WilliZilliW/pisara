@@ -1,0 +1,21 @@
+Pisara (fi.otsosoft.pisara) – mainossisältötapahtumat
+
+Tapahtuma 1
+Tapahtuman nimi: Pisara 1.0.2 – kolme uutta maailmaa
+Tapahtuman tyyppi: Suuri päivitys (MAJOR_UPDATE)
+Alatyyppi: Uutta sisältöä (NEW_CONTENT)
+Maat: kaikki maat
+Yleisö: kaikki käyttäjät
+Alkaa: 2026-12-12 10:00 UTC
+Päättyy: 2027-01-09 10:00 UTC
+Esikatselu: kyllä
+Syvälinkki: ei
+Prioriteetti: FEATURING_REQUESTED
+Oletuskieli: fi-FI
+
+Iskulause (fi-FI): Kolme uutta maailmaa: värit, hunaja ja monsuuni
+Iskulause (en-US): Three new worlds: colours, honey and monsoon
+
+Kuvaus (fi-FI): Pisaraan on tullut 30 uutta tasoa kolmessa uudessa maailmassa. Vesivärit-maailmassa värilliset portit päästävät läpi vain samanvärisen pisaran, joten värit pitää sekoittaa oikein: keltainen ja sininen tekevät vihreän. Hunajassa tahmea pisara tarttuu reiän reunaan ja kiertää sitä putoamatta. Monsuuni yhdistää kaiken aiemman yhdeksi kovaksi loppuhuipennukseksi. Uudet maailmat avautuvat, kun taso 60 on läpäisty. Päivitä Pisara uusimpaan versioon ja jatka siitä, mihin jäit.
+
+Kuvaus (en-US): Pisara now has 30 new levels in three new worlds. In Watercolours, coloured gates only let through a drop of the same colour, so you have to mix colours right: yellow and blue make green. In Honey, a sticky drop clings to the edge of a hole and rolls around it without falling. Monsoon brings everything together into one tough finale. The new worlds open once you clear level 60. Update Pisara to the latest version and pick up where you left off.
