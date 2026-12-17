@@ -2,9 +2,33 @@ Pisara – Google Ads -sovelluskampanja (asennukset)
 
 Kampanjatyyppi: Sovelluskampanja, tavoite asennukset
 Sovellus: Pisara (fi.otsosoft.pisara), Android
-Sijainti: Suomi (suomenkielinen kampanja). Englanninkielinen kampanja erikseen, esim. Iso-Britannia, Irlanti, Australia ja Kanada.
-Budjetti: kokeiluna 5–10 € päivässä kahden viikon ajan, sitten päätös jatkosta asennuksen hinnan perusteella.
-Seuranta: yhdistä Google Ads -tili Play Consoleen (Asetukset > Linkitetyt palvelut), niin asennukset näkyvät Adsissa.
+
+Kampanjat: kolme erillistä kampanjaa, jokaisella oma budjetti. Yhteisessä kampanjassa Google käyttäisi
+lähes koko budjetin halvimpaan maahan. Maat on valittu sen mukaan, missä pelaajat todennäköisimmin
+ostavat ohituksia: varakkaita maita, joissa englantia osataan hyvin.
+
+  1. Suomi
+     Maat: Suomi
+     Kieli: suomi (SUOMI-tekstit, pisara-fi-videot)
+     Budjetti: 5 € / päivä
+
+  2. Pohjois-Eurooppa
+     Maat: Ruotsi, Norja, Tanska, Alankomaat
+     Kieli: englanti (ENGLISH-tekstit, pisara-en-videot)
+     Budjetti: 5 € / päivä
+
+  3. Englanninkieliset maat
+     Maat: Iso-Britannia, Irlanti, Australia, Uusi-Seelanti, Kanada
+     Kieli: englanti (ENGLISH-tekstit, pisara-en-videot)
+     Budjetti: 5 € / päivä
+
+Yhteensä 15 € / päivä, kahden viikon kokeilu noin 210 €. Jos se on liikaa, aloita kampanjoista 1 ja 2.
+Myöhemmin: Yhdysvallat (suurin mutta kallein markkina), kun muiden maiden asennushinnat ovat tiedossa.
+Ei nyt: Saksa, Japani ja Etelä-Korea ostavat paljon, mutta peli on vain suomeksi ja englanniksi.
+
+Seuranta: linkitä Google Ads -tili Play Consoleen, niin asennukset näkyvät Adsissa. Tarkista linkitystä
+tehdessäsi, että myös sovelluksen sisäiset ostot (ohitukset) tulevat Adsiin. Kahden viikon jälkeen vertaa
+maittain asennuksen hintaa ja ostoja ja siirrä budjettia parhaiten toimivaan kampanjaan.
 
 Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
   pisara-fi-9x16.mp4, pisara-fi-16x9.mp4, pisara-fi-1x1.mp4
