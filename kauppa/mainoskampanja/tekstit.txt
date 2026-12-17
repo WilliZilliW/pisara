@@ -1,0 +1,42 @@
+Pisara – Google Ads -sovelluskampanja (asennukset)
+
+Kampanjatyyppi: Sovelluskampanja, tavoite asennukset
+Sovellus: Pisara (fi.otsosoft.pisara), Android
+Sijainti: Suomi (suomenkielinen kampanja). Englanninkielinen kampanja erikseen, esim. Iso-Britannia, Irlanti, Australia ja Kanada.
+Budjetti: kokeiluna 5–10 € päivässä kahden viikon ajan, sitten päätös jatkosta asennuksen hinnan perusteella.
+Seuranta: yhdistä Google Ads -tili Play Consoleen (Asetukset > Linkitetyt palvelut), niin asennukset näkyvät Adsissa.
+
+Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
+  pisara-fi-9x16.mp4, pisara-fi-16x9.mp4, pisara-fi-1x1.mp4
+  pisara-en-9x16.mp4, pisara-en-16x9.mp4, pisara-en-1x1.mp4
+Kuvat: kauppa/mainossisalto/paakuva-1920x1080.jpg ja neliokuva-1080x1080.jpg käyvät myös tähän.
+
+== SUOMI ==
+Otsikot (enintään 30 merkkiä):
+Kallista ja yhdistä pisarat
+90 tasoa, ei mainoksia
+Suomalainen pulmapeli
+Ohjaa pisaroita kallistamalla
+Rauhallinen fysiikkapeli
+
+Kuvaukset (enintään 90 merkkiä):
+Kallista puhelinta ja ohjaa vesipisarat yhteen lotuksenlehdellä.
+90 tasoa yhdeksässä maailmassa: väriportteja, hunajaa, aurinkoa ja sammalta.
+Ei mainoksia. Pelaa rauhassa omaan tahtiin, myös ilman verkkoyhteyttä.
+Yhdistä kaikki pisarat yhdeksi menettämättä liikaa vettä.
+Helppo aloittaa, vaikea hallita. Kerää kolme tähteä jokaiselta tasolta.
+
+== ENGLISH ==
+Otsikot (enintään 30 merkkiä):
+Tilt and merge the drops
+90 levels, no ads
+A calm physics puzzle
+Steer drops by tilting
+Merge every drop into one
+
+Kuvaukset (enintään 90 merkkiä):
+Tilt your phone and guide water drops together on a lotus leaf.
+90 levels in nine worlds: colour gates, honey, sun spots and moss.
+No ads. Play calmly at your own pace, even offline.
+Merge all the drops into one without losing too much water.
+Easy to start, hard to master. Earn three stars on every level.
