@@ -26,7 +26,7 @@ Yhdeksäs maailma Monsuuni (tasot 81–90) yhdistää kaiken aiemman: reiät, ko
 
 Kymmenes maailma Kumpareet (tasot 91–100) tuo lehteen mäkiä ja monttuja. Kun puhelinta ei kallista, pisara vierii itsestään mäeltä alas ja montun pohjalle. Kallistamalla mäen yli pääsee ja montusta nousee pois, jyrkästä montusta vasta kovalla kallistuksella. Mäet erottaa vaaleasta, kellertävästä sävystä ja montut tummasta, sinivihreästä. Monella tasolla lehden reunat ovat auki, jolloin montut ovat ainoa paikka, johon pisarat saa kerättyä yhteen.
 
-Kaikki tasot avautuvat samalla tavalla: seuraava taso aukeaa, kun edellinen on läpäisty tai ohitettu.
+Kaikki tasot avautuvat samalla tavalla: seuraava taso aukeaa, kun edellinen on läpäisty tai ohitettu. Kumpareet on kuitenkin toistaiseksi selainversiossa kaikille auki kokeiltavaksi (`HILLS_OPEN` pisara.html:ssä); sovelluksessa se aukeaa vasta tason 90 jälkeen. Jos pelaaja oli läpäissyt viimeisen tason ennen kuin uusi maailma lisättiin, uuden maailman ensimmäinen taso aukeaa hänelle pelin käynnistyessä.
 
 ## Tiedostot
 

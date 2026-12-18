@@ -758,12 +758,23 @@ if (!Array.isArray(progress.paidSkipped)) progress.paidSkipped = [];
 if (!Array.isArray(progress.tokens)) progress.tokens = [];
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) {} }
 
+// every level opens when the one before it is cleared or skipped: the level after the furthest open one
+// opens once that one is done. Run at start too, since a level cleared while it was the last one
+// could not open the world added after it.
+function openNext() {
+  const done = n => progress.stars[String(n)] != null || progress.skipped.includes(n) || progress.paidSkipped.includes(n);
+  while (progress.unlocked < LEVELS.length && done(progress.unlocked)) progress.unlocked++;
+}
+openNext();
+
 const SKIPS = 3;
 const freeSkipsLeft = () => Math.max(0, SKIPS - progress.skipped.length);
 const skipsLeft = () => freeSkipsLeft() + progress.bought;
 // a level can be skipped while it is not cleared yet
-// every level opens when the one before it is cleared or skipped
-const isOpen = i => i + 1 <= progress.unlocked;
+// true opens Kumpareet (levels 91–100) to everyone in the browser, for testing; the app keeps them behind
+// level 90 either way. Clearing a level opened this way opens nothing before it.
+const HILLS_OPEN = true;
+const isOpen = i => i + 1 <= progress.unlocked || (HILLS_OPEN && !IN_APP && i >= 90);
 const canSkip = i => i < LEVELS.length - 1 && !progress.stars[String(i + 1)] && skipsLeft() > 0;
 
 // ---------- State ----------
@@ -1003,7 +1014,7 @@ function skipLevel() {
   // the free skips go first: they come back when the level is cleared; a bought one is used up for good
   if (freeSkipsLeft() > 0) { if (!progress.skipped.includes(n)) progress.skipped.push(n); }
   else { progress.bought--; if (!progress.paidSkipped.includes(n)) progress.paidSkipped.push(n); }
-  progress.unlocked = Math.min(LEVELS.length, Math.max(progress.unlocked, n + 1));
+  openNext();
   save();
   startLevel(levelIndex + 1);
 }
@@ -1129,7 +1140,7 @@ function win(kept) {
   const isBest = prevBest == null || time < prevBest;
   if (isBest) progress.best[key] = time;
   progress.stars[key] = Math.max(progress.stars[key] || 0, n);
-  progress.unlocked = Math.min(LEVELS.length, Math.max(progress.unlocked, levelIndex + 2));
+  openNext();
   // clearing a level that was skipped earlier gives its skip back
   const skipBack = progress.skipped.includes(levelIndex + 1);
   if (skipBack) progress.skipped = progress.skipped.filter(s => s !== levelIndex + 1);
