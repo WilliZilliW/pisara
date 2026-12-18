@@ -231,12 +231,15 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 30px; margin: 0; 
 // ---------- Levels (field is 100 × 160 units, portrait) ----------
 // drops: [x, y, r]   walls: [x, y, w, h]   drains: [x, y, r]   rocks (bumps): [x, y, r]
 // suns (evaporate water): [x, y, r]   moss (slows drops): [x, y, w, h]
+// hills: [x, y, r, k?] a rise in the leaf, drops roll down off it on their own
+// dips: [x, y, r, k?] a hollow (not a hole), drops roll into it and settle at the bottom when left alone
+//   k: steepness, 1 by default (a third of full tilt gets out); a hollow of k 2 holds against half tilt
 // maxLoss: share of the water that may be lost and still pass   par: seconds for the time star
 // gaps: openings in the leaf's rim where drops roll off into the pond: [side, from, to, corner?], side 'l' 'r' 't' 'b';
 //   a corner gap is two entries (one per side) that both name the corner, e.g. 'tr'.
 //   Default (see makeGaps): none in Kaste, then open corners first and gaps along the sides later.
 const R = (r, list) => list.map(([x, y]) => [x, y, r]);
-const PISARA_WORLDS = ['Kaste', 'Sadekuuro', 'Helle', 'Sammal', 'Ukkonen', 'Lampi', 'Vesivärit', 'Hunaja', 'Monsuuni'];
+const PISARA_WORLDS = ['Kaste', 'Sadekuuro', 'Helle', 'Sammal', 'Ukkonen', 'Lampi', 'Vesivärit', 'Hunaja', 'Monsuuni', 'Kumpareet'];
 const PISARA_LEVELS = [
   // ----- Kaste -----
   { name: 'Ensimmäinen kosketus', maxLoss: 0.30, par: 6,  drops: [[30, 45, 5], [70, 115, 5]] },
@@ -540,10 +543,47 @@ const PISARA_LEVELS = [
     dyes: [[25, 69, 5, 'R'], [75, 69, 5, 'B']], honey: [[30, 104.5, 5]], rinses: [[94, 128, 6]],
     suns: [[28, 141, 10], [50, 141, 10], [72, 141, 10]],
     drops: R(3.5, [[25, 15], [75, 15], [20, 150], [80, 150]]) },
+
+  // ----- Kumpareet: hills and hollows in the leaf -----
+  // Left alone, a drop rolls down off a hill and to the bottom of a hollow. Tilting harder than the slope
+  // overrides it: a third of full tilt for k 1, more than half for k 2 (a hollow that holds against half tilt).
+  // Open rims make the terrain the way to merge: a hollow gathers drops where no wall would.
+  // Intended solutions: 91: YO~ and wait (the steep hollow keeps what it gathered)   95: gather each pair in its
+  //   hollow, then cross the ridge at full tilt   100: A~ down past the holes, O~ the left drop into the hollow
+  //   (the right one waits at the wall), then V~ brings the right one in while the hollow holds the rest
+  { name: 'Notko', maxLoss: 0.3, par: 15, gaps: [['l', -3, 163], ['r', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    dips: [[50, 80, 34, 2]], drops: [...R(4, [[50, 54], [27, 84], [73, 76]]), [24, 136, 4]] },
+  { name: 'Kumpu', maxLoss: 0.25, par: 20, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[50, 80, 30]], drops: R(4, [[44, 72], [57, 90], [50, 18], [50, 142]]) },
+  { name: 'Kaksi notkoa', maxLoss: 0.25, par: 25, gaps: [['l', -3, 163], ['r', -3, 163]],
+    dips: [[28, 45, 24], [72, 115, 24]], drops: R(4, [[16, 36], [40, 56], [60, 104], [84, 126], [50, 80]]) },
+  { name: 'Turvasatama', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    dips: [[50, 80, 22, 2]], drains: [[24, 42, 5.5], [76, 42, 5.5], [24, 118, 5.5], [76, 118, 5.5]],
+    drops: [...R(3.5, [[18, 10], [82, 10], [18, 150], [82, 150]]), [50, 80, 4.5]] },
+  { name: 'Harjanne', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[10, 80, 13, 2], [30, 80, 13, 2], [50, 80, 13, 2], [70, 80, 13, 2], [90, 80, 13, 2]],
+    dips: [[30, 24, 18, 1.5], [70, 136, 18, 1.5]], drops: R(4, [[22, 30], [40, 16], [60, 130], [80, 142]]) },
+  { name: 'Aurinkokuoppa', maxLoss: 0.2, par: 25, gaps: [['t', -3, 103], ['b', -3, 103]],
+    dips: [[50, 80, 30]], suns: [[50, 80, 12]], drops: R(4, [[50, 57], [31, 94], [69, 94], [8, 80], [92, 80]]) },
+  { name: 'Rinne', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[50, -20, 80, 0.6]], dips: [[50, 132, 24, 1.5]],
+    drains: [[10, 75, 6.5], [34, 75, 6.5], [66, 75, 6.5], [90, 75, 6.5]],
+    drops: R(3.6, [[18, 18], [38, 14], [62, 14], [82, 18], [50, 28]]) },
+  { name: 'Kumpuileva niitty', maxLoss: 0.2, par: 40, gaps: [['l', -3, 163], ['r', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    dips: [[25, 40, 16, 1.7], [75, 40, 16, 1.7], [50, 80, 16, 1.7], [25, 120, 16, 1.7], [75, 120, 16, 1.7]],
+    hills: [[50, 40, 14], [25, 80, 14], [75, 80, 14], [50, 120, 14]],
+    drops: R(3.5, [[30, 46], [70, 34], [46, 86], [30, 114], [70, 126]]) },
+  { name: 'Vuoristorata', maxLoss: 0.2, par: 35, gaps: [],
+    walls: [[0, 50, 75, 5], [25, 105, 75, 5]],
+    hills: [[50, 25, 18, 1.5], [50, 135, 18, 1.5]], dips: [[30, 80, 15, 1.5], [70, 80, 15, 1.5]],
+    drops: R(4, [[12, 15], [88, 15], [30, 80], [70, 80], [15, 140], [85, 140]]) },
+  { name: 'Maanvyöry', maxLoss: 0.15, par: 40, gaps: [['l', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    hills: [[50, 40, 38]], dips: [[50, 128, 20, 2]], drains: [[16, 106, 6], [84, 106, 6]],
+    drops: [...R(3.5, [[50, 31], [41, 40], [59, 40], [50, 49]]), [50, 128, 4]] },
 ];
 
 // English names, in the same order as PISARA_WORLDS and PISARA_LEVELS
-const PISARA_WORLDS_EN = ['Dew', 'Rain Shower', 'Heatwave', 'Moss', 'Thunder', 'Pond', 'Watercolours', 'Honey', 'Monsoon'];
+const PISARA_WORLDS_EN = ['Dew', 'Rain Shower', 'Heatwave', 'Moss', 'Thunder', 'Pond', 'Watercolours', 'Honey', 'Monsoon', 'Hillocks'];
 const PISARA_LEVEL_NAMES_EN = [
   'First Touch', 'Three Dewdrops', 'Four Corners', 'The Divide', 'Hole in the Leaf',
   'Maze', 'Holey Leaf', 'Narrow Corridors', 'Grow First', 'Storm',
@@ -561,6 +601,7 @@ const PISARA_LEVEL_NAMES_EN = [
   'Fetch', 'Two Gates', 'Colours and Holes', 'Three Mixes', 'Rainbow',
   'Honeycomb', 'Catch-up', 'Sticky Bridge', 'Overtaking', 'Wash', 'Anchor', 'Scorching Sun', 'Green Honey', 'Two Floors', 'Honey Jar',
   'Grow and Comb', 'Blue Anchor', 'Wrong Wash', 'Mossy Catch', 'Two Gates, One Comb', 'Through the Shade', 'The Mix', 'Rockfield', 'Long Way Down', 'Rainy Season',
+  'The Hollow', 'The Hill', 'Two Hollows', 'Safe Harbour', 'The Ridge', 'Sun Trap', 'The Slope', 'Rolling Meadow', 'Roller Coaster', 'Landslide',
 ];
 </script>
 <script>
@@ -598,7 +639,7 @@ const STRINGS = {
     drops: n => n + (n === 1 ? ' pisara' : ' pisaraa'),
     water: 'Vettä', limit: 'raja', waterAria: 'Vettä jäljellä',
     menuAria: 'Tasovalikko', restartAria: 'Aloita taso alusta', symbolsAria: 'Värisymbolit (avuksi värien tunnistamiseen)', tiltAria: 'Kallistusohjaus (pois päältä ohjaat koskettamalla)', privacy: 'Tietosuoja',
-    lead: 'Kallista lotuksenlehteä ja ohjaa vesipisarat yhteen. Taso on läpi, kun jäljellä on yksi pisara ja vettä on yhä vähintään tason rajan verran. 90 tasoa yhdeksässä maailmassa.',
+    lead: 'Kallista lotuksenlehteä ja ohjaa vesipisarat yhteen. Taso on läpi, kun jäljellä on yksi pisara ja vettä on yhä vähintään tason rajan verran. 100 tasoa kymmenessä maailmassa.',
     how: [
       ['Puhelin', 'kallista. Asento, jossa pidät puhelinta tason alkaessa, on suora.'],
       [IN_APP ? 'Kosketus' : 'Kosketus tai hiiri', 'paina ruutua siihen suuntaan, johon haluat kallistaa.'],
@@ -635,7 +676,7 @@ const STRINGS = {
     drops: n => n + (n === 1 ? ' drop' : ' drops'),
     water: 'Water', limit: 'limit', waterAria: 'Water left',
     menuAria: 'Level menu', restartAria: 'Restart level', symbolsAria: 'Colour symbols (help telling colours apart)', tiltAria: 'Tilt control (when off, steer by touch)', privacy: 'Privacy policy',
-    lead: 'Tilt the lotus leaf and guide the water drops together. A level is cleared when one drop is left and you still have at least the level’s limit of water. 90 levels in nine worlds.',
+    lead: 'Tilt the lotus leaf and guide the water drops together. A level is cleared when one drop is left and you still have at least the level’s limit of water. 100 levels in ten worlds.',
     how: [
       ['Phone', 'tilt it. The way you hold the phone when a level starts counts as flat.'],
       [IN_APP ? 'Touch' : 'Touch or mouse', 'press the screen in the direction you want to tilt.'],
@@ -688,6 +729,7 @@ const MOSS_GRIP = 3;       // moss holds drops this many times harder
 const HONEY_DRAG = 6;      // extra velocity decay per second for a honeyed drop
 const HONEY_GRIP = 3;      // honey holds a drop this many times harder
 const SENSITIVITY = 2.3;   // ~26° of tilt = full tilt
+const SLOPE = 70;          // units/s² on the steepest part of a hill or hollow; tilting harder than a third overrides it
 
 // ---------- DOM ----------
 const $ = id => document.getElementById(id);
@@ -1402,6 +1444,23 @@ function clingToRims(d, ax, ay) {
   }
 }
 
+// Hills and hollows: the leaf's surface rises (hill) or sinks (hollow) as a smooth cosine bump of radius r,
+// height k (1 + cos(πd/r)) / 2 at distance d from its centre. A drop feels the slope as a push of up to k SLOPE
+// down the slope, steepest halfway out and nothing at the centre, so in a hollow a drop left alone settles
+// at the bottom and on a hill it rolls off. The same height field shades the leaf in renderBg.
+function slopeAt(x, y) {
+  let fx = 0, fy = 0;
+  for (const [list, sign] of [[level.hills, 1], [level.dips, -1]]) {
+    for (const [hx, hy, hr, k = 1] of (list || [])) {
+      const dx = x - hx, dy = y - hy, dist = Math.hypot(dx, dy);
+      if (dist >= hr || dist < 1e-6) continue;
+      const f = sign * k * SLOPE * Math.sin(Math.PI * dist / hr) / dist;   // outward on a hill, inward in a hollow
+      fx += dx * f; fy += dy * f;
+    }
+  }
+  return [fx, fy];
+}
+
 const inRect = (d, [x, y, w, h]) => d.x >= x && d.x <= x + w && d.y >= y && d.y <= y + h;
 
 // shrink a drop and book the lost volume under its cause
@@ -1452,6 +1511,7 @@ function step(dt) {
     const inMoss = (level.moss || []).some(m => inRect(d, m));
 
     let fx = ax, fy = ay;
+    if (level.hills || level.dips) { const [sx, sy] = slopeAt(d.x, d.y); fx += sx; fy += sy; }
     for (const [hx, hy, hr] of (level.drains || [])) {
       if (d.r >= hr || d.h) continue;         // too big to fall through, or honeyed: clings and rolls over the hole
       const dx = hx - d.x, dy = hy - d.y, dist = Math.hypot(dx, dy);
@@ -1592,6 +1652,56 @@ function roundRect(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
 
+// Hills and hollows are shaded pixel by pixel: light and shade from the slope (light from the top left),
+// a hilltop a little brighter and the bottom of a hollow a little darker, and faint contour lines.
+// Shading alone is easy to read the wrong way round, so the two also differ in colour: a hill catches the sun
+// in pale yellow-green, a hollow is deep blue-green like the water that would gather there.
+function drawTerrain(c, px) {
+  const items = [...(level.hills || []).map(([x, y, r, k = 1]) => [x, y, r, k]), ...(level.dips || []).map(([x, y, r, k = 1]) => [x, y, r, -k])];
+  const tw = Math.ceil(W * px), th = Math.ceil(H * px);
+  const off = document.createElement('canvas');
+  off.width = tw; off.height = th;
+  const oc = off.getContext('2d');
+  const img = oc.createImageData(tw, th), data = img.data;
+  const LX = -0.45, LY = -0.6, LZ = 0.66;   // light direction (normalised)
+  const RELIEF = 0.9;                        // drawn steepness at the steepest point
+  for (const [hx, hy, hr] of items) {
+    const x0 = Math.max(0, Math.floor((hx - hr) * px)), x1 = Math.min(tw, Math.ceil((hx + hr) * px));
+    const y0 = Math.max(0, Math.floor((hy - hr) * px)), y1 = Math.min(th, Math.ceil((hy + hr) * px));
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
+      const x = (i + 0.5) / px, y = (j + 0.5) / px;
+      // height and slope of the whole field here (overlapping hills and hollows add up)
+      let hgt = 0, gx = 0, gy = 0, inside = false;
+      for (const [qx, qy, qr, sign] of items) {
+        const dx = x - qx, dy = y - qy, dist = Math.hypot(dx, dy);
+        if (dist >= qr) continue;
+        inside = true;
+        hgt += sign * (1 + Math.cos(Math.PI * dist / qr)) / 2;   // sign carries the steepness too
+        if (dist > 1e-6) { const g = -sign * RELIEF * Math.sin(Math.PI * dist / qr) / dist; gx += dx * g; gy += dy * g; }
+      }
+      if (!inside) continue;
+      const k = (j * tw + i) * 4;
+      if (data[k + 3]) continue;   // already shaded by an overlapping one
+      const nl = Math.hypot(gx, gy, 1);
+      const lit = (-gx * LX - gy * LY + LZ) / nl - LZ;   // brighter or darker than flat leaf
+      let a = lit * 1.1 + hgt * 0.12;
+      const band = Math.abs(((hgt + 8) * 4) % 1 - 0.5);   // contour lines every quarter of the height
+      if (band > 0.47 && Math.hypot(gx, gy) > 0.08) a -= 0.06;
+      if (a > 0) { data[k] = 232; data[k + 1] = 252; data[k + 2] = 200; data[k + 3] = Math.min(255, a * 255); }
+      else { data[k] = 8; data[k + 1] = 34; data[k + 2] = 10; data[k + 3] = Math.min(255, -a * 255); }
+    }
+  }
+  oc.putImageData(img, 0, 0);
+  // colour first, under the light and shade
+  for (const [hx, hy, hr, k] of items) {
+    const g = c.createRadialGradient(hx, hy, 0, hx, hy, hr);
+    const rgb = k > 0 ? '236, 238, 140' : '6, 64, 70', a = k > 0 ? 0.3 : 0.42;
+    g.addColorStop(0, `rgba(${rgb}, ${a})`); g.addColorStop(0.55, `rgba(${rgb}, ${a * 0.55})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
+  }
+  c.drawImage(off, 0, 0, tw / px, th / px);
+}
+
 function renderBg() {
   const { w, h, dpr, s, ox, oy } = view;
   bg.width = cv.width; bg.height = cv.height;
@@ -1664,6 +1774,9 @@ function renderBg() {
     c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(10,40,10,0.07)';
     c.fillRect(rnd() * W, rnd() * H, 0.35, 0.35);
   }
+
+  // hills and hollows: shaded from the same height field the physics uses, lit from the top left like the bumps
+  if (level.hills || level.dips) drawTerrain(c, dpr * s);
 
   // rim gaps: the leaf curls down into shadow there
   for (const g of gaps) {

@@ -16,13 +16,15 @@ Otsosoftin selainpeli, jossa vesipisaroita liikutellaan lotuksenlehdellä puheli
 
 Peli on suomeksi ja englanniksi. Kieli valitaan laitteen kielen mukaan, ja sen voi vaihtaa valikon oikeasta yläkulmasta (FI · EN).
 
-Jokaisella tasolla on raja sille, paljonko vedestä saa menettää. Vettä menee, kun reikää pienempi pisara putoaa lehden läpi tai kun törmäyksestä irronneet roiskepisarat haihtuvat. Tasoja on 90 yhdeksässä maailmassa. Ensimmäiset 60 kuudessa maailmassa (Kaste, Sadekuuro, Helle, Sammal, Ukkonen, Lampi) etenevät helposta vaikeaan. Matkan varrella tulee vastaan lehden kohoumia, joista pisarat kimpoavat, aurinkoläikkiä, jotka haihduttavat vettä, ja sammalta, joka hidastaa pisaroita. Tason 10 jälkeen lehden reunaan tulee aukkoja: ensin yksi kulma, myöhemmin useampi kulma ja lopulta myös kohtia sivuilla. Aukosta valunut pisara putoaa lampeen.
+Jokaisella tasolla on raja sille, paljonko vedestä saa menettää. Vettä menee, kun reikää pienempi pisara putoaa lehden läpi tai kun törmäyksestä irronneet roiskepisarat haihtuvat. Tasoja on 100 kymmenessä maailmassa. Ensimmäiset 60 kuudessa maailmassa (Kaste, Sadekuuro, Helle, Sammal, Ukkonen, Lampi) etenevät helposta vaikeaan. Matkan varrella tulee vastaan lehden kohoumia, joista pisarat kimpoavat, aurinkoläikkiä, jotka haihduttavat vettä, ja sammalta, joka hidastaa pisaroita. Tason 10 jälkeen lehden reunaan tulee aukkoja: ensin yksi kulma, myöhemmin useampi kulma ja lopulta myös kohtia sivuilla. Aukosta valunut pisara putoaa lampeen.
 
 Kun taso 60 on läpi, avautuu seitsemäs maailma Vesivärit (tasot 61–70). Siinä värilliset portit päästävät läpi vain samanvärisen pisaran. Pisarat värjäytyvät väripisteistä (punainen, keltainen, sininen), ja portin värin saa vain sekoittamalla: keltainen + sininen = vihreä, punainen + keltainen = oranssi, punainen + sininen = violetti, ja kaikki kolme tekevät kurasta, joka ei pääse minkään portin läpi. Kirkas vesipiste huuhtelee värin pois. Pisaroissa, väripisteissä ja porteissa näkyvät värisymbolit (punainen ▲, keltainen ●, sininen ■). Ne saa pois ▲●■-napista valikosta tai väritasoilla pelinäkymästä.
 
 Kahdeksas maailma Hunaja (tasot 71–80) tuo kuusikulmaiset hunajakennot. Kennon läpi kulkenut pisara muuttuu tahmeaksi: se liikkuu hitaasti, ei kimpoa eikä halkea, ja reiän kohdalla se tarttuu reiän reunaan ja kiertää sitä pitkin putoamatta. Hunaja leviää yhdistyessä, ja huuhtelupiste pesee sen pois. Hitaan pisaran kiinni saa nopealla pisaralla keskellä lehteä, missä mikään seinä ei pysäyttäisi kumpaakaan.
 
 Yhdeksäs maailma Monsuuni (tasot 81–90) yhdistää kaiken aiemman: reiät, kohoumat, auringot, sammaleen, reuna-aukot, väriportit ja hunajan.
+
+Kymmenes maailma Kumpareet (tasot 91–100) tuo lehteen mäkiä ja monttuja. Kun puhelinta ei kallista, pisara vierii itsestään mäeltä alas ja montun pohjalle. Kallistamalla mäen yli pääsee ja montusta nousee pois, jyrkästä montusta vasta kovalla kallistuksella. Mäet erottaa vaaleasta, kellertävästä sävystä ja montut tummasta, sinivihreästä. Monella tasolla lehden reunat ovat auki, jolloin montut ovat ainoa paikka, johon pisarat saa kerättyä yhteen.
 
 Kaikki tasot avautuvat samalla tavalla: seuraava taso aukeaa, kun edellinen on läpäisty tai ohitettu.
 
