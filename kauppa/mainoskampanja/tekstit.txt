@@ -31,8 +31,9 @@ Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
   pisara-en-9x16.mp4, pisara-en-16x9.mp4, pisara-en-1x1.mp4
 Kuvat: kauppa/mainossisalto/paakuva-1920x1080.jpg ja neliokuva-1080x1080.jpg käyvät myös tähän.
 HTML5 (pelattava mainos): html5/pisara-pelattava-fi.zip Suomi-kampanjaan ja html5/pisara-pelattava-en.zip
-  Pohjois-Eurooppaan. Pelaaja pelaa kosketuksella kaksi oikeaa tasoa (Neljä kulmaa ja Reikä lehdessä), ja
-  lopuksi tulee Pelaa ilmaiseksi -nappi, joka vie Play-kauppaan. Paketit tehdään komennolla
+  Pohjois-Eurooppaan. Pelaaja pelaa kaksi oikeaa tasoa (Neljä kulmaa ja Reikä lehdessä) kuten pelissä:
+  kallistamalla, tai koskettamalla jos mainos ei saa kallistustietoa. Toisen tason jälkeen tulee
+  Pelaa ilmaiseksi -nappi, joka vie Play-kauppaan. Paketit tehdään komennolla
   node tools/mainos.mjs. Tasomäärä on STORE_LEVELS (nyt 90): vaihda 100:aan, kun Kumpareet on julkaistu.
 
 == SUOMI ==

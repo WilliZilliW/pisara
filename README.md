@@ -35,7 +35,7 @@ Kaikki tasot avautuvat samalla tavalla: seuraava taso aukeaa, kun edellinen on l
 - `android/`, `capacitor.config.json` – Android-sovellus (Capacitor 8), joka näyttää pelin `www/`-kansiosta.
 - `assets/` – sovelluskuvakkeiden ja käynnistyskuvan lähdekuvat (piirtää `tools/kuvat.ps1`), `kauppa/` – Play-kaupan kuvat. Puhelimen kuvakaappaukset suomeksi ja englanniksi (`kauppa/kuvakaappaukset/fi/` ja `en/`, 1080 × 2160) otetaan komennolla `sh tools/kuvakaappaukset.sh` (tarvitsee Node.js:n ja Chromen).
 - `tietosuoja.html` – tietosuojaseloste: https://willizilliw.github.io/pisara/tietosuoja.html
-- `kauppa/mainoskampanja/` – Google Ads -kampanjan tekstit, kuvat ja videot. Pelattavan HTML5-mainoksen (`html5/pisara-pelattava-fi.zip` ja `-en.zip`) tekee `node tools/mainos.mjs` pisara.html:stä: kaksi tasoa kosketuksella ja lopuksi Play-kauppaan vievä nappi. Peli tunnistaa mainoksen `window.PISARA_MAINOS`-asetuksesta.
+- `kauppa/mainoskampanja/` – Google Ads -kampanjan tekstit, kuvat ja videot. Pelattavan HTML5-mainoksen (`html5/pisara-pelattava-fi.zip` ja `-en.zip`) tekee `node tools/mainos.mjs` pisara.html:stä: kaksi tasoa, joita pelataan kuten pelissä (kallistus tai kosketus), ja lopuksi Play-kauppaan vievä nappi. Peli tunnistaa mainoksen `window.PISARA_MAINOS`-asetuksesta.
 
 Muutokset tehdään `pisara.html`-tiedostoon. `sh build.sh` tekee siitä `index.html`:n, ja `sh tools/sovellus.sh` tekee sovellusversion `www/`-kansioon (fontit mukana, toimii ilman verkkoa). `npm run rakenna` tekee molemmat ja synkronoi Android-projektin.
 
