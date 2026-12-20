@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="ad.orientation" content="portrait">
+<script type="text/javascript" src="https://tpc.googlesyndication.com/pagead/gadgets/html5/api/exitapi.js"></script>
+<title>Pisara</title>
+<meta name="theme-color" content="#0b2427">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Figtree:wght@400;600&display=swap">
+<style>
+/* Layout: one full-screen canvas (a lotus leaf floating on a dusk pond), a slim HUD with a water gauge on top, overlay panels for menus. Single dark world by design. */
+:root {
+  --pond: #0b2427;
+  --panel: rgba(14, 44, 40, 0.88);
+  --line: rgba(206, 236, 196, 0.16);
+  --ink: #eef6e8;
+  --muted: #a8c6a2;
+  --water: #9fd8f0;
+  --sun: #f4c95d;
+  --sun-ink: #2b2208;
+  --danger: #ff9a7a;
+  --display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+html { overflow: hidden; overscroll-behavior: none; }
+body {
+  margin: 0; overflow: hidden; background: var(--pond); color: var(--ink);
+  font-family: var(--body); font-size: 15px;
+  touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+.hud {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 2;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 6px;
+  /* minmax(0, 1fr): the column may not grow to fit the unwrapped level name, which pushed the bar off screen */
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+}
+.hud-row { display: flex; align-items: center; gap: 10px; }
+.icon-btn {
+  flex: none; width: 40px; height: 40px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(10, 34, 32, 0.6); color: var(--ink);
+  display: grid; place-items: center; cursor: pointer;
+}
+.icon-btn svg { width: 20px; height: 20px; }
+/* skip button: the number of skips left sits in a small badge on its corner */
+.icon-btn.skip { position: relative; }
+.icon-btn.skip:disabled { opacity: 0.35; cursor: default; }
+.skip-count {
+  position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 9px; background: var(--sun); color: var(--sun-ink);
+  font: 600 11px/17px var(--body); font-variant-numeric: tabular-nums; text-align: center;
+}
+.icon-btn:focus-visible, .btn:focus-visible, .lvl:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.hud-title { flex: 1; min-width: 0; line-height: 1.15; }
+.hud-title b { font-family: var(--display); font-weight: 600; font-size: 17px; display: block; }
+.hud-title span { color: var(--muted); font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-stats { text-align: right; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.hud-stats b { font-family: var(--display); font-weight: 600; font-size: 17px; display: block; }
+.hud-stats span { color: var(--muted); font-size: 13px; }
+#bubble { width: 38px; height: 38px; flex: none; }
+.hud-title b, .hud-stats b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* narrow phones: smaller controls so the level title keeps room; the narrowest drop the tilt gauge */
+@media (max-width: 380px) {
+  .hud-row { gap: 6px; }
+  .icon-btn { width: 36px; height: 36px; }
+  #bubble { width: 32px; height: 32px; }
+  .hud-title b, .hud-stats b { font-size: 15px; }
+}
+@media (max-width: 340px) {
+  #bubble { display: none; }
+}
+
+.meter { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter-text { flex: none; min-width: 0; }
+.meter-text b { color: var(--ink); font-weight: 600; }
+.meter-track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: rgba(5, 20, 18, 0.7); border: 1px solid var(--line); overflow: hidden; }
+.meter-fill { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #5fb3d6, var(--water)); transition: width 0.25s ease-out; }
+.meter-fill.low { background: linear-gradient(90deg, #d9734f, var(--danger)); }
+.meter-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--sun); }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  background: rgba(5, 22, 20, 0.55); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  overflow-y: auto;
+}
+.panel {
+  box-sizing: border-box; width: min(400px, 100%); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 24px; padding: 26px 22px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.brand { font-family: var(--display); font-weight: 600; font-size: 56px; line-height: 1; margin: 0; letter-spacing: 0.01em; }
+.brand i { font-style: normal; color: var(--water); }
+.brand-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+/* language toggle: one quiet button showing the language it switches to */
+.lang {
+  font: 12px var(--body); letter-spacing: 0.1em; color: var(--muted); opacity: 0.6;
+  background: none; border: 0; padding: 6px 4px; border-radius: 6px; cursor: pointer;
+}
+.lang:hover { opacity: 1; }
+/* privacy policy link at the foot of the menu */
+.foot { margin: 14px 0 0; text-align: center; font-size: 12px; }
+.foot a { color: var(--muted); }
+.corner-toggles { display: flex; align-items: center; gap: 6px; }
+/* colour symbols toggle: dim while off, bright while on */
+.lang.symbols { letter-spacing: 0.15em; font-size: 11px; }
+.lang.symbols[aria-pressed="true"] { opacity: 1; color: var(--ink); }
+/* tilt control toggle: a phone, struck through while tilting is off */
+.lang.tilt { display: grid; place-items: center; padding: 4px; }
+.lang.tilt svg { width: 18px; height: 18px; display: block; }
+.lang.tilt[aria-pressed="true"] { opacity: 1; color: var(--ink); }
+.lang.tilt[aria-pressed="true"] .tilt-off { display: none; }
+.lang:focus-visible { opacity: 1; outline: 2px solid var(--sun); outline-offset: 1px; }
+.lead { margin: 0; color: var(--muted); line-height: 1.5; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 30px; margin: 0; line-height: 1.1; text-wrap: balance; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.12em; font-size: 12px; color: var(--muted); margin: 0; }
+.worlds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: -8px; }
+.world {
+  padding: 8px 4px; border-radius: 12px; border: 1px solid var(--line); background: transparent;
+  color: var(--ink); font: 600 clamp(12px, 3.8vw, 14px) var(--body); cursor: pointer; display: grid; gap: 1px; text-align: center;
+  min-width: 0; overflow-wrap: anywhere;
+}
+.world small { font-weight: 400; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.world[aria-pressed="true"] { background: rgba(191, 230, 255, 0.18); border-color: rgba(191, 230, 255, 0.5); }
+.world:disabled { opacity: 0.35; cursor: default; }
+.world:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.lvl {
+  aspect-ratio: 1; max-width: 100%; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  border: 1px solid var(--line); background: rgba(191, 230, 255, 0.10); color: var(--ink);
+  font-family: var(--display); font-weight: 600; font-size: 20px; cursor: pointer;
+  display: grid; place-content: center; gap: 1px; padding: 0;
+}
+.lvl small { font-family: var(--body); font-size: 10px; color: var(--sun); letter-spacing: 0.05em; }
+.lvl:disabled { opacity: 0.35; cursor: default; }
+.lvl.current { background: rgba(191, 230, 255, 0.24); border-color: rgba(191, 230, 255, 0.5); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn {
+  flex: 1; min-width: 120px; padding: 13px 16px; border-radius: 14px; cursor: pointer;
+  font: 600 16px var(--body); border: 1px solid var(--line); background: transparent; color: var(--ink);
+}
+.btn.primary { background: var(--sun); color: var(--sun-ink); border-color: transparent; }
+.stars { display: grid; gap: 6px; }
+.star-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.star-row i { font-style: normal; font-size: 22px; color: var(--sun); width: 22px; text-align: center; line-height: 1; }
+.star-row.off i { color: rgba(244, 201, 93, 0.22); }
+.facts { display: flex; gap: 22px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.facts div { display: grid; gap: 2px; }
+.facts b { font-family: var(--display); font-size: 22px; font-weight: 600; }
+.facts span { color: var(--muted); font-size: 13px; }
+.facts p { margin: 0; color: var(--muted); line-height: 1.45; }
+.how { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.how b { color: var(--ink); font-weight: 600; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%);
+  z-index: 4; width: max-content; max-width: calc(100% - 32px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 14px; font-size: 14px; line-height: 1.4; color: var(--ink); text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: rise 0.28s ease-out; }
+  @keyframes rise { from { transform: translateY(10px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+}
+</style>
+<style>
+/* playable ad: no menu, level buttons or tilt; a small install button in the bar, a hint, a banner and an end card */
+#btn-menu, #btn-skip, #btn-restart, #symbols-hud, #tilt-toggle, #menu, #result, #toast { display: none !important; }
+.ad-pill {
+  flex: none; height: 40px; padding: 0 16px; border-radius: 20px; border: 0; cursor: pointer;
+  background: var(--sun); color: var(--sun-ink); font: 600 15px var(--body);
+}
+.ad-hint { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+.ad-finger {
+  position: absolute; left: 50%; top: 52%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.18);
+  animation: ad-press 1.8s ease-in-out infinite;
+}
+@keyframes ad-press {
+  0% { transform: translate(0, 0) scale(1.25); opacity: 0; }
+  15% { transform: translate(0, 0) scale(1); opacity: 1; }
+  70% { transform: translate(-24vmin, 30vmin) scale(1); opacity: 1; }
+  100% { transform: translate(-24vmin, 30vmin) scale(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-finger { animation: none; transform: translate(-24vmin, 30vmin); }
+}
+.ad-hint-text {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; margin: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; text-align: center;
+}
+.ad-hint-text b { display: block; font: 600 20px var(--display); }
+.ad-hint-text span { display: block; color: var(--muted); font-size: 14px; line-height: 1.4; margin-top: 2px; }
+.ad-banner {
+  position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  font: 600 40px var(--display); text-align: center; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.5); white-space: nowrap;
+}
+.ad-banner small { display: block; font-size: 32px; color: var(--sun); letter-spacing: 0.1em; }
+.ad-end .panel { text-align: center; }
+.ad-end .brand { font-size: 64px; }
+.ad-end .btn.primary { font-size: 18px; padding: 16px; }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<header class="hud" id="hud">
+  <div class="hud-row">
+    <button class="icon-btn" id="btn-menu" aria-label="Tasovalikko">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+    </button>
+    <div class="hud-title"><b id="hud-level">Taso 1</b><span id="hud-name"></span></div>
+    <div class="hud-stats"><b id="hud-count">2</b><span id="hud-time">0,0 s</span></div>
+    <canvas id="bubble" width="76" height="76" aria-hidden="true"></canvas>
+    <button class="icon-btn skip" id="btn-skip" aria-label="Ohita taso" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 7-8 7z"></path><path d="M19 5v14"></path></svg>
+      <span class="skip-count" id="skip-count">3</span>
+    </button>
+    <button class="icon-btn" id="btn-restart" aria-label="Aloita taso alusta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"></path><path d="M4 4v4.5h4.5"></path></svg>
+    </button>
+  </div>
+  <div class="meter">
+    <span class="meter-text"><span id="t-water">Vettä</span> <b id="meter-value">100 %</b> · <span id="t-limit">raja</span> <span id="meter-need">70 %</span></span>
+    <div class="meter-track" role="meter" id="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-label="Vettä jäljellä">
+      <div class="meter-fill" id="meter-fill"></div>
+      <div class="meter-mark" id="meter-mark"></div>
+    </div>
+    <button type="button" class="lang symbols" id="symbols-hud" aria-pressed="false" hidden>▲●■</button>
+    <button type="button" class="lang tilt" id="tilt-toggle" aria-pressed="true" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="9" height="16" rx="2" transform="rotate(-14 12.5 11)"></rect><path d="M3 9.5c-.6 1.6-.6 3.4 0 5M21 9.5c.6 1.6.6 3.4 0 5"></path><path class="tilt-off" d="M4 3l17 18"></path></svg>
+    </button>
+  </div>
+</header>
+
+<div class="overlay" id="menu">
+  <div class="panel">
+    <div class="brand-row">
+      <h1 class="brand">Pis<i>a</i>ra</h1>
+      <div class="corner-toggles">
+        <button type="button" class="lang symbols" id="symbols-toggle" aria-pressed="false" hidden>▲●■</button>
+        <button type="button" class="lang" id="lang-toggle" lang="en" aria-label="In English">EN</button>
+      </div>
+    </div>
+    <p class="lead" id="t-lead"></p>
+    <ul class="how" id="t-how"></ul>
+    <p class="eyebrow" id="t-worlds">Maailmat</p>
+    <div class="worlds" id="world-tabs"></div>
+    <div class="grid" id="level-grid"></div>
+    <div class="row"><button class="btn primary" id="btn-play">Pelaa</button></div>
+    <p class="foot"><a id="privacy-link" href="#" target="_blank" rel="noopener">Tietosuoja</a></p>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="panel">
+    <p class="eyebrow" id="res-eyebrow">Taso 1</p>
+    <h2 id="res-title">Yksi pisara!</h2>
+    <div class="facts" id="res-facts"></div>
+    <div class="stars" id="res-stars"></div>
+    <div class="row" id="res-actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+
+<div class="ad-hint" id="ad-hint" hidden>
+  <div class="ad-finger" id="ad-finger"></div>
+  <p class="ad-hint-text"><b id="ad-hint-title"></b><span id="ad-hint-sub"></span></p>
+</div>
+<div class="ad-banner" id="ad-banner" hidden></div>
+<div class="overlay ad-end" id="ad-end" hidden>
+  <div class="panel">
+    <h1 class="brand">Pis<i>a</i>ra</h1>
+    <h2 id="ad-end-title"></h2>
+    <p class="lead" id="ad-end-text"></p>
+    <div class="row"><button type="button" class="btn primary" id="ad-cta"></button></div>
+    <div class="row"><button type="button" class="btn" id="ad-again"></button></div>
+  </div>
+</div>
+
+<script>
+var adStore = { getItem: function () { return null; }, setItem: function () {} };
+(function () {
+  var T = {"level":"Level {k}/{n}","hint1":"Press the leaf","hint1sub":"The drops roll that way. Merge them into one.","hint2":"Mind the hole","hint2sub":"A drop smaller than the hole falls through, a bigger one rolls over.","won":"One drop!","retry":"Try again","endWon":"Well done!","endLost":"So close!","endText":"In Pisara you tilt your phone to guide water drops together. 90 levels with holes, scorching sun, colours and honey. Free to play.","cta":"Play free","again":"Play again","pill":"Install"};
+  var LEVELS = [2,4], MAX_MS = 60000, MAX_TRIES = 3;
+  var api = null, stage = 0, tries = 0, playing = false, over = false, held = false;
+  var lastTouch = 0, firstTouch = 0, bannerTimer = null, nextTimer = null, hintTimer = null;
+  function $(id) { return document.getElementById(id); }
+  function exit() { if (window.ExitApi) window.ExitApi.exit(); }
+
+  function hint(title, sub, finger, ms) {
+    $('ad-hint-title').textContent = title; $('ad-hint-sub').textContent = sub;
+    $('ad-finger').hidden = !finger; $('ad-hint').hidden = false;
+    clearTimeout(hintTimer);
+    if (ms) hintTimer = setTimeout(function () { $('ad-hint').hidden = true; }, ms);
+  }
+  function banner(text, stars) {
+    var b = $('ad-banner');
+    b.textContent = text;
+    if (stars) { var s = document.createElement('small'); s.textContent = new Array(stars + 1).join('★'); b.appendChild(s); }
+    b.hidden = false;
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { b.hidden = true; }, 1500);
+  }
+  function play(k) {
+    clearTimeout(nextTimer);
+    if (k !== stage) tries = 0;
+    stage = k; playing = true;
+    api.startLevel(LEVELS[k]);
+    $('hud-level').textContent = T.level.replace('{k}', k + 1).replace('{n}', LEVELS.length);
+    if (k === 0 && !firstTouch) hint(T.hint1, T.hint1sub, true, 0);
+    else if (k === 1 && tries === 0) hint(T.hint2, T.hint2sub, false, 3500);
+  }
+  function end(won) {
+    if (over) return;
+    over = true; playing = false;
+    clearTimeout(nextTimer); clearTimeout(hintTimer);
+    $('ad-hint').hidden = true; $('ad-banner').hidden = true;
+    $('ad-end-title').textContent = won ? T.endWon : T.endLost;
+    $('ad-end').hidden = false;
+  }
+
+  window.PISARA_MAINOS = {
+    lang: "en",
+    ready: function (a) {
+      api = a;
+      var pill = document.createElement('button');
+      pill.type = 'button'; pill.className = 'ad-pill'; pill.textContent = T.pill;
+      pill.addEventListener('click', exit);
+      document.querySelector('.hud-row').appendChild(pill);
+      $('ad-end-text').textContent = T.endText;
+      $('ad-cta').textContent = T.cta; $('ad-again').textContent = T.again;
+      $('ad-cta').addEventListener('click', exit);
+      $('ad-again').addEventListener('click', function () {
+        $('ad-end').hidden = true; over = false; firstTouch = Date.now(); tries = 0; stage = -1; play(0);
+      });
+      play(0);
+    },
+    won: function (i, stars) {
+      if (over) return;
+      playing = false;
+      banner(T.won, stars);
+      nextTimer = setTimeout(function () { if (stage + 1 < LEVELS.length) play(stage + 1); else end(true); }, 1700);
+    },
+    failed: function () {
+      if (over) return;
+      playing = false; tries++;
+      banner(T.retry, 0);
+      nextTimer = setTimeout(function () { if (tries >= MAX_TRIES) end(false); else play(stage); }, 1400);
+    },
+  };
+
+  window.addEventListener('pointerdown', function (e) {
+    held = true; lastTouch = Date.now();
+    // the clock starts at the first touch: the first level starts over then (nothing has moved yet)
+    if (!firstTouch) { firstTouch = lastTouch; if (playing && stage === 0) play(0); }
+    if (!$('ad-finger').hidden) $('ad-hint').hidden = true;
+  }, true);
+  window.addEventListener('pointerup', function () { held = false; lastTouch = Date.now(); }, true);
+  window.addEventListener('pointercancel', function () { held = false; lastTouch = Date.now(); }, true);
+  // the hand comes back if nobody touches the first level for a while; the end card comes after MAX_MS in any case
+  setInterval(function () {
+    if (over) return;
+    var now = Date.now();
+    if (firstTouch && now - firstTouch > MAX_MS) { end(false); return; }
+    if (playing && stage === 0 && !held && firstTouch && now - lastTouch > 6000 && $('ad-hint').hidden) hint(T.hint1, T.hint1sub, true, 0);
+  }, 500);
+})();
+</script>
+<script>
+// ---------- Levels (field is 100 × 160 units, portrait) ----------
+// drops: [x, y, r]   walls: [x, y, w, h]   drains: [x, y, r]   rocks (bumps): [x, y, r]
+// suns (evaporate water): [x, y, r]   moss (slows drops): [x, y, w, h]
+// hills: [x, y, r, k?] a rise in the leaf, drops roll down off it on their own
+// dips: [x, y, r, k?] a hollow (not a hole), drops roll into it and settle at the bottom when left alone
+//   k: steepness, 1 by default (a third of full tilt gets out); a hollow of k 2 holds against half tilt
+// maxLoss: share of the water that may be lost and still pass   par: seconds for the time star
+// gaps: openings in the leaf's rim where drops roll off into the pond: [side, from, to, corner?], side 'l' 'r' 't' 'b';
+//   a corner gap is two entries (one per side) that both name the corner, e.g. 'tr'.
+//   Default (see makeGaps): none in Kaste, then open corners first and gaps along the sides later.
+const R = (r, list) => list.map(([x, y]) => [x, y, r]);
+const PISARA_WORLDS = ['Kaste', 'Sadekuuro', 'Helle', 'Sammal', 'Ukkonen', 'Lampi', 'Vesivärit', 'Hunaja', 'Monsuuni', 'Kumpareet'];
+const PISARA_LEVELS = [
+  // ----- Kaste -----
+  { name: 'Ensimmäinen kosketus', maxLoss: 0.30, par: 6,  drops: [[30, 45, 5], [70, 115, 5]] },
+  { name: 'Kolme kastepisaraa',  maxLoss: 0.25, par: 10, drops: [[20, 30, 4.5], [80, 45, 4.5], [50, 130, 4.5]] },
+  { name: 'Neljä kulmaa',        maxLoss: 0.20, par: 15, drops: [[15, 18, 4], [85, 18, 4], [15, 142, 4], [85, 142, 4], [50, 80, 4]] },
+  { name: 'Väliseinä',           maxLoss: 0.20, par: 18, walls: [[0, 78, 64, 6]],
+    drops: [[20, 30, 4.5], [70, 45, 4.5], [30, 130, 4.5], [78, 118, 4.5]] },
+  { name: 'Reikä lehdessä',      maxLoss: 0.30, par: 18, drains: [[50, 80, 7]],
+    drops: [[20, 30, 4], [80, 30, 4], [20, 130, 4], [80, 130, 4]] },
+  { name: 'Sokkelo',             maxLoss: 0.25, par: 28, walls: [[0, 40, 68, 5], [32, 80, 68, 5], [0, 120, 68, 5]],
+    drops: [[15, 20, 4], [50, 18, 3.5], [85, 62, 4], [15, 100, 4], [85, 145, 4]] },
+  { name: 'Reikäinen lehti',     maxLoss: 0.20, par: 30, drains: [[30, 60, 6], [70, 60, 6], [50, 105, 6], [22, 138, 5], [78, 138, 5]],
+    drops: [[10, 15, 3.5], [90, 15, 3.5], [50, 38, 3.5], [10, 100, 3.5], [90, 100, 3.5], [50, 150, 3.5]] },
+  { name: 'Kapeat käytävät',     maxLoss: 0.20, par: 35, walls: [[32, 0, 4, 118], [64, 42, 4, 118]], drains: [[10, 80, 4.5]],
+    drops: [[16, 20, 3.5], [16, 140, 3.5], [50, 80, 3.5], [50, 20, 3.5], [84, 140, 3.5], [84, 60, 3.5]] },
+  { name: 'Ensin isoksi',        maxLoss: 0.15, par: 35, walls: [[0, 70, 38, 6], [62, 70, 38, 6]], drains: [[50, 73, 4.5]],
+    drops: [[20, 20, 3], [50, 15, 3], [80, 20, 3], [35, 45, 3], [25, 130, 4], [75, 130, 4]] },
+  { name: 'Myrsky',              maxLoss: 0.15, par: 55, walls: [[20, 45, 60, 5], [0, 95, 38, 5], [62, 95, 38, 5]],
+    drains: [[50, 25, 5], [15, 70, 5], [85, 70, 5], [50, 122, 6], [20, 146, 4.5], [80, 146, 4.5]],
+    drops: [[10, 10, 3], [90, 10, 3], [50, 62, 3], [30, 80, 3], [70, 80, 3], [50, 150, 3], [10, 122, 3], [90, 122, 3]] },
+
+  // ----- Sadekuuro: bumps in the leaf -----
+  { name: 'Kohoumat', maxLoss: 0.25, par: 25,
+    rocks: [[30, 60, 7], [70, 60, 7], [50, 100, 8]],
+    drops: R(4, [[15, 20], [85, 20], [50, 40], [20, 130], [80, 130], [50, 145]]) },
+  { name: 'Kaksi huonetta', maxLoss: 0.25, par: 25, walls: [[0, 78, 42, 5], [58, 78, 42, 5]],
+    drops: R(4, [[20, 25], [80, 25], [50, 50], [20, 120], [80, 120], [50, 140]]) },
+  { name: 'Reikärivi', maxLoss: 0.22, par: 25, drains: [[20, 80, 5], [50, 80, 5], [80, 80, 5]],
+    drops: R(3.5, [[15, 25], [50, 20], [85, 25], [15, 135], [50, 140], [85, 135]]) },
+  { name: 'Kehä', maxLoss: 0.22, par: 25, rocks: [[50, 55, 6], [30, 80, 6], [70, 80, 6], [50, 105, 6]],
+    drops: R(4, [[12, 15], [88, 15], [12, 145], [88, 145], [50, 80]]) },
+  { name: 'Mutka', maxLoss: 0.22, par: 35, walls: [[25, 0, 6, 110], [69, 50, 6, 110]], drains: [[50, 80, 5]],
+    drops: R(4, [[12, 20], [12, 140], [50, 30], [50, 130], [87, 140], [87, 80]]) },
+  { name: 'Kiviportti', maxLoss: 0.2, par: 30, walls: [[0, 78, 30, 5], [70, 78, 30, 5]], rocks: [[50, 80, 5]],
+    drops: R(4, [[20, 25], [50, 35], [80, 25], [20, 130], [50, 125], [80, 130]]) },
+  { name: 'Sadepisarat', maxLoss: 0.2, par: 35, drains: [[50, 80, 6], [20, 80, 4]],
+    drops: R(3, [[15, 15], [50, 12], [85, 15], [30, 50], [70, 50], [15, 110], [85, 110], [35, 145], [65, 145]]) },
+  { name: 'Lokerot', maxLoss: 0.2, par: 35, walls: [[48, 0, 4, 60], [48, 100, 4, 60], [0, 78, 30, 4], [70, 78, 30, 4]],
+    drops: R(4, [[20, 30], [80, 30], [20, 130], [80, 130], [50, 80]]) },
+  { name: 'Pujottelu', maxLoss: 0.18, par: 35, rocks: [[25, 30, 6], [75, 55, 6], [25, 80, 6], [75, 105, 6], [25, 130, 6]],
+    drops: [[80, 15, 4], [20, 55, 3.5], [80, 80, 3.5], [20, 105, 3.5], [80, 130, 3.5], [50, 150, 4]] },
+  { name: 'Sadekuuro', maxLoss: 0.18, par: 50,
+    walls: [[0, 50, 40, 5], [60, 50, 40, 5], [0, 110, 40, 5], [60, 110, 40, 5]],
+    drains: [[50, 80, 5], [15, 80, 4], [85, 80, 4]], rocks: [[50, 25, 5], [50, 135, 5]],
+    drops: R(3.5, [[15, 15], [85, 15], [30, 35], [70, 35], [30, 80], [70, 80], [15, 140], [85, 140], [30, 125], [70, 125]]) },
+
+  // ----- Helle: sun spots evaporate water -----
+  { name: 'Auringonläikkä', maxLoss: 0.3, par: 15,
+    suns: [[50, 80, 14]], drops: R(4.5, [[20, 30], [80, 30], [50, 140]]) },
+  { name: 'Kaksi läikkää', maxLoss: 0.28, par: 20, suns: [[30, 55, 12], [70, 105, 12]],
+    drops: R(4, [[80, 30], [20, 130], [50, 80], [15, 15]]) },
+  { name: 'Varjokäytävä', maxLoss: 0.28, par: 25, walls: [[0, 78, 60, 5]], suns: [[80, 80, 10]],
+    drops: R(4, [[20, 30], [50, 40], [80, 25], [30, 130], [75, 130]]) },
+  { name: 'Paahde', maxLoss: 0.25, par: 30, suns: [[50, 80, 22]],
+    drops: R(4, [[14, 20], [86, 20], [14, 140], [86, 140], [10, 80], [90, 80]]) },
+  { name: 'Paahde ja reiät', maxLoss: 0.25, par: 35, suns: [[50, 40, 10], [50, 120, 10]], drains: [[20, 80, 5], [80, 80, 5]],
+    drops: R(3.5, [[15, 15], [85, 15], [15, 145], [85, 145], [50, 80], [30, 100], [70, 60]]) },
+  { name: 'Kuuma lattia', maxLoss: 0.25, par: 35, suns: [[25, 40, 7], [75, 40, 7], [50, 80, 7], [25, 120, 7], [75, 120, 7]],
+    drops: R(3.5, [[50, 40], [25, 80], [75, 80], [50, 120], [50, 15], [50, 150]]) },
+  { name: 'Kiviaavikko', maxLoss: 0.22, par: 40, rocks: [[30, 50, 6], [70, 50, 6], [30, 110, 6], [70, 110, 6]],
+    suns: [[50, 80, 10], [50, 25, 7], [50, 135, 7]],
+    drops: R(3.5, [[10, 20], [90, 20], [10, 80], [90, 80], [10, 140], [90, 140], [50, 55]]) },
+  { name: 'Kuuma käytävä', maxLoss: 0.25, par: 50, walls: [[30, 0, 5, 115], [65, 45, 5, 115]],
+    suns: [[15, 70, 8], [50, 80, 8], [82, 100, 8]],
+    drops: R(3, [[15, 15], [15, 140], [50, 20], [50, 140], [82, 140], [82, 60]]) },
+  { name: 'Kastehelmet', maxLoss: 0.22, par: 45, suns: [[30, 80, 9], [70, 80, 9]],
+    drops: R(3, [[10, 10], [50, 10], [90, 10], [30, 40], [70, 40], [50, 80], [30, 120], [70, 120], [10, 150], [90, 150]]) },
+  { name: 'Helle', maxLoss: 0.22, par: 55, walls: [[35, 78, 30, 5]], drains: [[50, 105, 5], [50, 55, 5]],
+    suns: [[50, 30, 9], [20, 80, 9], [80, 80, 9], [50, 130, 9]],
+    drops: R(3.5, [[13, 14], [87, 14], [13, 146], [87, 146], [50, 92], [35, 65], [65, 100]]) },
+
+  // ----- Sammal: moss slows drops down -----
+  { name: 'Pehmeä sammal', maxLoss: 0.22, par: 15,
+    moss: [[0, 60, 100, 40]], drops: R(4.5, [[25, 25], [75, 30], [30, 130], [70, 135]]) },
+  { name: 'Sammalsaari', maxLoss: 0.22, par: 25, moss: [[30, 55, 40, 50]],
+    drops: R(4, [[15, 20], [85, 20], [15, 140], [85, 140], [50, 80]]) },
+  { name: 'Hidas mutka', maxLoss: 0.2, par: 35, walls: [[0, 50, 70, 5], [30, 105, 70, 5]], moss: [[70, 50, 30, 60]],
+    drops: R(4, [[20, 20], [80, 20], [50, 80], [15, 80], [50, 140], [85, 140]]) },
+  { name: 'Sammal ja reiät', maxLoss: 0.2, par: 35, moss: [[0, 70, 100, 20]], drains: [[30, 80, 5], [70, 80, 5]],
+    drops: R(4, [[20, 25], [50, 30], [80, 25], [20, 135], [50, 130], [80, 135]]) },
+  { name: 'Jarrut', maxLoss: 0.18, par: 40, drains: [[50, 60, 6], [50, 110, 6]], moss: [[35, 20, 30, 20], [35, 130, 30, 20]],
+    drops: R(3.5, [[15, 15], [85, 15], [50, 30], [15, 145], [85, 145], [50, 140], [15, 85], [85, 85]]) },
+  { name: 'Sammalkivikko', maxLoss: 0.18, par: 45, rocks: [[25, 45, 6], [75, 45, 6], [50, 80, 7], [25, 115, 6], [75, 115, 6]],
+    moss: [[0, 0, 100, 25], [0, 135, 100, 25]],
+    drops: R(3.5, [[15, 12], [50, 12], [85, 12], [15, 148], [50, 148], [85, 148], [50, 45], [50, 115]]) },
+  { name: 'Lämmin sammal', maxLoss: 0.18, par: 40, suns: [[25, 80, 10], [75, 80, 10]], moss: [[40, 60, 20, 40]],
+    drops: R(4, [[50, 20], [20, 30], [80, 30], [50, 140], [20, 130], [80, 130]]) },
+  { name: 'Labyrintti', maxLoss: 0.16, par: 55, walls: [[0, 30, 80, 4], [20, 60, 80, 4], [0, 90, 80, 4], [20, 120, 80, 4]],
+    moss: [[0, 64, 20, 26]],
+    drops: R(3.5, [[50, 15], [50, 47], [50, 77], [50, 107], [50, 142], [90, 142]]) },
+  { name: 'Märkä niitty', maxLoss: 0.16, par: 45, moss: [[0, 40, 45, 80], [55, 40, 45, 80]],
+    drops: R(3.5, [[15, 15], [85, 15], [20, 80], [80, 80], [15, 145], [85, 145], [50, 80]]) },
+  { name: 'Sammal', maxLoss: 0.15, par: 60, walls: [[0, 78, 40, 5], [60, 78, 40, 5]], moss: [[40, 70, 20, 20]],
+    drains: [[20, 40, 5], [80, 120, 5]], suns: [[80, 40, 8], [20, 120, 8]],
+    drops: R(3.5, [[13, 14], [50, 15], [87, 14], [50, 55], [13, 146], [50, 145], [87, 146], [50, 105]]) },
+
+  // ----- Ukkonen: everything together -----
+  { name: 'Salama', maxLoss: 0.18, par: 50, walls: [[0, 40, 65, 4], [35, 80, 65, 4], [0, 120, 65, 4]],
+    drains: [[82, 42, 4], [17, 82, 4]],
+    drops: R(3, [[15, 15], [50, 15], [85, 15], [20, 60], [60, 60], [40, 100], [80, 100], [20, 140], [70, 140]]) },
+  { name: 'Rakeet', maxLoss: 0.2, par: 50, rocks: [[35, 40, 5], [65, 80, 5], [35, 120, 5]],
+    drops: R(2.6, [[20, 20], [50, 20], [80, 20], [20, 60], [50, 60], [80, 60], [20, 100], [50, 100], [80, 100], [20, 140], [50, 140], [80, 140]]) },
+  { name: 'Ukkospilvi', maxLoss: 0.18, par: 50, suns: [[50, 50, 12], [50, 110, 12]], rocks: [[20, 80, 6], [80, 80, 6]],
+    drains: [[50, 80, 5]],
+    drops: R(3.5, [[13, 14], [87, 14], [13, 146], [87, 146], [25, 50], [75, 110], [50, 15], [50, 145]]) },
+  { name: 'Kapea silta', maxLoss: 0.15, par: 45, walls: [[0, 60, 42, 40], [58, 60, 42, 40]], drains: [[50, 80, 4]],
+    drops: [...R(3, [[15, 15], [50, 15], [85, 15], [30, 40], [70, 40]]), ...R(3.5, [[20, 130], [50, 145], [80, 130]])] },
+  { name: 'Tulvaportit', maxLoss: 0.18, par: 60,
+    walls: [[20, 0, 4, 70], [20, 90, 4, 70], [48, 0, 4, 40], [48, 60, 4, 40], [48, 120, 4, 40], [76, 0, 4, 70], [76, 90, 4, 70]],
+    moss: [[24, 60, 24, 40]],
+    drops: R(3.5, [[10, 20], [10, 140], [36, 40], [36, 120], [64, 20], [64, 140], [88, 40], [88, 120]]) },
+  { name: 'Myrskyn silmä', maxLoss: 0.15, par: 55, drains: [[50, 80, 4]],
+    rocks: [[78, 80, 5], [69.8, 99.8, 5], [50, 108, 5], [30.2, 99.8, 5], [22, 80, 5], [30.2, 60.2, 5], [50, 52, 5], [69.8, 60.2, 5]],
+    drops: R(3.5, [[13, 14], [87, 14], [13, 146], [87, 146], [8, 80], [92, 80], [50, 15], [50, 145], [50, 65]]) },
+  { name: 'Tihkusade', maxLoss: 0.15, par: 60, drains: [[30, 62, 4], [70, 95, 4]], suns: [[50, 78, 8], [50, 128, 6]],
+    drops: R(2.8, [[15, 12], [50, 12], [85, 12], [15, 45], [50, 45], [85, 45], [15, 78], [85, 78],
+                   [15, 111], [50, 111], [85, 111], [15, 144], [50, 144], [85, 144]]) },
+  // hand-placed rim gaps: random ones could land right where the water leaves the dam
+  { name: 'Pato', maxLoss: 0.15, par: 55, walls: [[0, 75, 85, 6]], moss: [[85, 60, 15, 40]],
+    gaps: [['t', 85, 103, 'tr'], ['r', -3, 15, 'tr'], ['b', -3, 15, 'bl'], ['l', 145, 163, 'bl'], ['l', 95, 112]],
+    drains: [[30, 110, 5], [60, 120, 5], [85, 140, 4]],
+    drops: [...R(3.5, [[10, 10], [40, 10], [70, 10], [20, 45], [50, 45], [80, 40]]), ...R(4, [[15, 145], [50, 150]])] },
+  // hand-placed rim gaps, away from the corridor's turns
+  { name: 'Tuulenpuuska', maxLoss: 0.15, par: 60, walls: [[0, 32, 75, 4], [25, 64, 75, 4], [0, 96, 75, 4], [25, 128, 75, 4]],
+    gaps: [['t', -3, 12, 'tl'], ['l', -3, 12, 'tl'], ['t', 52, 68], ['l', 40, 54]],
+    suns: [[87, 48, 7], [12, 80, 7], [87, 112, 7]],
+    drops: R(3.5, [[40, 16], [50, 48], [50, 80], [50, 112], [50, 144], [15, 144]]) },
+  { name: 'Ukkonen', maxLoss: 0.14, par: 75,
+    walls: [[20, 40, 60, 4], [0, 80, 30, 4], [70, 80, 30, 4], [20, 120, 60, 4]], rocks: [[50, 80, 6]],
+    drains: [[10, 40, 4], [90, 40, 4], [10, 120, 4], [90, 120, 4], [50, 60, 4], [50, 100, 4]],
+    suns: [[50, 20, 7], [50, 140, 7]], moss: [[35, 74, 30, 14]],
+    drops: R(3.2, [[12, 13], [88, 13], [50, 8], [30, 60], [70, 60], [30, 100], [70, 100], [12, 147], [88, 147], [50, 152]]) },
+
+  // ----- Lampi: master levels -----
+  { name: 'Kaksi maailmaa', maxLoss: 0.12, par: 45, walls: [[0, 78, 44, 4], [60, 78, 40, 4]], drains: [[52, 80, 5]],
+    drops: R(3.5, [[15, 20], [50, 20], [85, 20], [50, 50], [20, 130], [80, 130]]) },
+  { name: 'Kehäkäytävä', maxLoss: 0.12, par: 60, walls: [[25, 30, 50, 100]], drains: [[12, 80, 5], [88, 80, 5]],
+    suns: [[50, 15, 8], [50, 145, 8]],
+    drops: R(3.5, [[12, 20], [88, 20], [12, 140], [88, 140], [12, 50], [88, 110], [30, 15], [70, 145]]) },
+  { name: 'Sammalsokkelo', maxLoss: 0.12, par: 70, walls: [[0, 30, 80, 4], [20, 62, 80, 4], [0, 94, 80, 4], [20, 126, 80, 4]],
+    moss: [[0, 34, 20, 28], [80, 66, 20, 28], [0, 98, 20, 28]], suns: [[90, 15, 6]],
+    drops: R(3.5, [[50, 15], [50, 48], [50, 80], [50, 112], [50, 144], [10, 144], [90, 144]]) },
+  { name: 'Kaatosade', maxLoss: 0.12, par: 75, rocks: [[25, 80, 5], [75, 80, 5], [50, 35, 5], [50, 125, 5]],
+    drains: [[50, 80, 5], [12, 80, 3.5], [88, 80, 3.5]],
+    drops: R(2.7, [[12, 15], [37, 15], [63, 15], [88, 15], [12, 55], [37, 55], [63, 55], [88, 55],
+                   [12, 105], [37, 105], [63, 105], [88, 105], [12, 145], [37, 145], [63, 145], [88, 145]]) },
+  { name: 'Aurinkokello', maxLoss: 0.14, par: 60, rocks: [[50, 50, 5], [50, 110, 5]],
+    suns: [[50, 80, 9], [20, 40, 7], [80, 40, 7], [20, 120, 7], [80, 120, 7], [50, 15, 6], [50, 145, 6]],
+    drops: R(3.5, [[10, 80], [90, 80], [35, 80], [65, 80], [13, 14], [87, 14], [13, 146], [87, 146]]) },
+  { name: 'Pullonkaula', maxLoss: 0.1, par: 50, walls: [[0, 70, 44, 6], [56, 70, 44, 6]], drains: [[50, 95, 4.5]],
+    drops: [...R(3, [[15, 15], [50, 15], [85, 15], [30, 45], [70, 45]]), ...R(3.5, [[20, 140], [80, 140]])] },
+  { name: 'Kaksoislabyrintti', maxLoss: 0.12, par: 70,
+    walls: [[30, 0, 4, 40], [30, 60, 4, 100], [66, 0, 4, 100], [66, 120, 4, 40], [0, 80, 18, 4], [82, 60, 18, 4]],
+    drains: [[50, 110, 4]], suns: [[83, 100, 6]],
+    drops: R(3.5, [[15, 20], [15, 140], [50, 20], [50, 140], [50, 80], [83, 20], [83, 140]]) },
+  { name: 'Tulikoe', maxLoss: 0.12, par: 60,
+    suns: [[20, 40, 7], [50, 40, 7], [80, 40, 7], [20, 80, 7], [50, 80, 7], [80, 80, 7], [20, 120, 7], [50, 120, 7], [80, 120, 7]],
+    drops: R(3.5, [[35, 60], [65, 60], [35, 100], [65, 100], [50, 15], [50, 145], [9, 80], [91, 80]]) },
+  { name: 'Pimeä lampi', maxLoss: 0.1, par: 70,
+    drains: [[25, 35, 4], [50, 35, 4], [75, 35, 4], [25, 65, 4], [50, 65, 4], [75, 65, 4],
+             [25, 95, 4], [50, 95, 4], [75, 95, 4], [25, 125, 4], [50, 125, 4], [75, 125, 4]],
+    drops: R(3.5, [[12, 20], [88, 20], [37, 50], [63, 50], [37, 80], [63, 80], [37, 110], [63, 110], [12, 145], [88, 145]]) },
+  { name: 'Viimeinen pisara', maxLoss: 0.1, par: 100,
+    walls: [[0, 40, 40, 4], [60, 40, 40, 4], [30, 80, 40, 4], [0, 120, 40, 4], [60, 120, 40, 4]],
+    rocks: [[15, 80, 5], [85, 80, 5]], drains: [[50, 42, 4], [50, 122, 4], [50, 100, 4]],
+    suns: [[50, 60, 7], [20, 100, 6], [80, 100, 6]], moss: [[40, 0, 20, 20], [40, 140, 20, 20]],
+    drops: R(3, [[10, 10], [50, 10], [90, 10], [25, 60], [75, 60], [10, 100], [35, 100], [65, 100], [90, 100],
+                 [10, 150], [50, 150], [90, 150]]) },
+
+  // ----- Vesivärit: coloured gates and dye pools -----
+  // gates: [x, y, w, h, colour], passable only for a drop of exactly that colour
+  // dyes: [x, y, r, 'R' | 'Y' | 'B'] add a pigment; rinses: [x, y, r] wash the colour off
+  // From level 63 on, no dye pool offers a gate's colour directly: it has to be mixed.
+  { name: 'Ensimmäinen väri', maxLoss: 0.3, par: 10, gaps: [],
+    gates: [[0, 78, 100, 5, 'B']], dyes: [[50, 50, 7, 'B']],
+    drops: [[50, 22, 4.5], [50, 130, 4.5]] },
+  // Every move tilts all drops the same way, so two drops meet only when one waits against something it
+  // cannot pass while the other comes up behind it. A coloured gate holds back every drop but its own colour,
+  // and dye pools sit on the lanes drops slide along (next to the edges, on gates and under walls).
+  // Intended solutions (Y up, A down, V left, O right):
+  //   61: A V   62: V A O Y   63: V A O Y A   64: A Y O   65: V A O Y A   66: A O V Y O A V   67: V O A V A
+  //   68: V A O Y A   69: A V O A V A O A   70: V A O Y V A O A
+  { name: 'Kaksi väriä', maxLoss: 0.3, par: 15, gaps: [],
+    walls: [[35, 52, 65, 5], [0, 104, 65, 5]], gates: [[0, 52, 35, 5, 'R'], [65, 104, 35, 5, 'B']],
+    dyes: [[12, 20, 6, 'R'], [85, 152, 6, 'B']],
+    drops: R(4, [[75, 20], [20, 85], [30, 140]]) },
+  { name: 'Vihreä', maxLoss: 0.3, par: 15, gaps: [],
+    gates: [[0, 80, 100, 5, 'G']], dyes: [[6, 45, 6, 'Y'], [94, 45, 6, 'B']],
+    drops: [[50, 20, 4], [50, 130, 4.5]] },
+  { name: 'Oranssi ja violetti', maxLoss: 0.25, par: 20, gaps: [],
+    walls: [[48, 30, 4, 130]], gates: [[0, 100, 48, 5, 'O'], [52, 100, 48, 5, 'P']],
+    dyes: [[25, 55, 6, 'R'], [25, 72, 6, 'Y'], [75, 55, 6, 'R'], [75, 72, 6, 'B']],
+    drops: R(3.5, [[25, 38], [75, 38], [25, 140], [75, 140]]) },
+  { name: 'Huuhtelu', maxLoss: 0.25, par: 20, gaps: [],
+    gates: [[0, 100, 100, 5, 'G']], dyes: [[50, 5, 6, 'R'], [6, 45, 6, 'Y'], [94, 45, 6, 'B']], rinses: [[20, 5, 6]],
+    drops: R(4, [[30, 30], [30, 135], [70, 135]]) },
+  { name: 'Haku', maxLoss: 0.25, par: 30, gaps: [],
+    walls: [[30, 60, 40, 4], [30, 100, 40, 4], [30, 60, 4, 44], [70, 94, 30, 4]], gates: [[66, 64, 4, 36, 'P']],
+    dyes: [[15, 120, 6, 'R'], [94, 40, 6, 'B']],
+    drops: R(4, [[15, 20], [50, 82], [85, 140]]) },
+  { name: 'Kaksi porttia', maxLoss: 0.25, par: 25, gaps: [],
+    gates: [[0, 50, 100, 5, 'G'], [0, 105, 100, 5, 'O']],
+    dyes: [[12, 15, 6, 'Y'], [88, 15, 6, 'B'], [40, 98.5, 6, 'R'], [15, 98.5, 6, 'Y']], rinses: [[70, 98.5, 6]],
+    drops: [[50, 15, 4], [50, 140, 4.5]] },
+  { name: 'Värit ja reiät', maxLoss: 0.2, par: 30, gaps: [],
+    gates: [[0, 85, 100, 5, 'G']], drains: [[50, 30, 4.5], [25, 62, 4]], suns: [[75, 62, 8]],
+    dyes: [[6, 40, 6, 'Y'], [94, 40, 6, 'B']],
+    drops: [[20, 15, 3], [80, 15, 3], [50, 55, 3], [50, 135, 4.5]] },
+  { name: 'Kolme sekoitusta', maxLoss: 0.15, par: 35, gaps: [],
+    gates: [[0, 40, 100, 4, 'G'], [0, 95, 100, 4, 'O'], [0, 130, 100, 4, 'P']],
+    dyes: [[15, 33.5, 6, 'Y'], [85, 33.5, 6, 'B'], [50, 88.5, 6, 'R'], [25, 88.5, 6, 'Y'], [50, 123.5, 6, 'R'], [75, 123.5, 6, 'B']],
+    rinses: [[75, 88.5, 6], [25, 123.5, 6]],
+    drops: [...R(3.5, [[30, 15], [70, 15]]), [50, 150, 4.5]] },
+  { name: 'Sateenkaari', maxLoss: 0.15, par: 45, gaps: [],
+    walls: [[70, 40, 30, 4], [0, 90, 30, 4]], gates: [[0, 40, 70, 4, 'P'], [30, 90, 70, 4, 'O']],
+    dyes: [[30, 5, 6, 'R'], [70, 5, 6, 'B'], [55, 50, 6, 'R'], [15, 50, 6, 'Y']], rinses: [[94, 60, 6]],
+    drains: [[30, 112, 4]], suns: [[70, 118, 7]],
+    drops: [...R(3.5, [[15, 10], [85, 10]]), ...R(4, [[20, 140], [80, 145]])] },
+
+  // ----- Hunaja: honeycombs make a drop sticky (slow, no bounce, no splitting, clings over holes) -----
+  // honey: [x, y, r] a honeycomb; a rinse pool washes the honey off too. Honey spreads when drops merge.
+  // A slow honeyed drop lets a clean one catch up with it in the open, where no wall would hold either,
+  // and a honeyed drop crosses a hole that would swallow a clean one.
+  // A honeyed drop creeps round a hole along its rim, so a gap in a ridge holding a hole is as wide as the hole.
+  // Intended solutions: 71: A   72: V Y   73: A V O   74: Y O   75: A V   76: A V   77: A V A (rinse before the sun)
+  //   78: V O A O   79: V A O A   80: V O A V A V A
+  { name: 'Kenno', maxLoss: 0.3, par: 15, gaps: [],
+    walls: [[0, 78, 42, 5], [58, 78, 42, 5]], drains: [[50, 80.5, 6.5]], honey: [[50, 45, 6]],
+    drops: [[50, 20, 4], [50, 140, 4]] },
+  { name: 'Kiinniotto', maxLoss: 0.3, par: 15, gaps: [['t', -3, 103], ['b', -3, 103]],
+    honey: [[25, 40, 6]], drops: [[50, 40, 4], [50, 120, 4]] },
+  { name: 'Tahmea silta', maxLoss: 0.25, par: 25, gaps: [],
+    walls: [[0, 78, 20, 5], [32, 78, 36, 5], [80, 78, 20, 5]], drains: [[26, 80.5, 5.5], [74, 80.5, 5.5]],
+    honey: [[26, 40, 6], [74, 40, 6]], drops: [[26, 15, 3.5], [74, 15, 3.5], [50, 140, 4.5]] },
+  { name: 'Ohitus', maxLoss: 0.3, par: 20, gaps: [['l', -3, 163], ['r', -3, 163]],
+    honey: [[70, 60, 6]], drops: [[20, 60, 4], [70, 130, 4]] },
+  { name: 'Pesu', maxLoss: 0.3, par: 20, gaps: [['l', -3, 163], ['t', -3, 103], ['r', -3, 163]],
+    honey: [[35, 40, 6], [75, 100, 6]], rinses: [[75, 140, 6]], drops: [[35, 40, 4], [75, 100, 4]] },
+  { name: 'Ankkuri', maxLoss: 0.25, par: 25, gaps: [['l', 85, 163], ['r', 85, 163]],
+    walls: [[0, 78, 42, 5], [58, 78, 42, 5]], drains: [[50, 80.5, 6.5]], honey: [[50, 50, 6]],
+    drops: [[50, 20, 4], [65, 140, 4], [85, 140, 4]] },
+  { name: 'Paahde', maxLoss: 0.1, par: 25, gaps: [],
+    walls: [[0, 60, 42, 5], [58, 60, 42, 5]], drains: [[50, 62.5, 6.5]], honey: [[50, 35, 6]],
+    rinses: [[12, 75, 7], [12, 89, 7]],
+    suns: [[8, 115, 11], [30, 115, 11], [52, 115, 11], [74, 115, 11], [96, 115, 11], [19, 136, 11], [41, 136, 11], [63, 136, 11], [85, 136, 11]],
+    drops: [[50, 12, 4], [50, 155, 4]] },
+  { name: 'Vihreä hunaja', maxLoss: 0.25, par: 25, gaps: [],
+    walls: [[0, 92, 86, 14]], drains: [[93, 99, 7]], gates: [[0, 50, 100, 5, 'G']],
+    dyes: [[6, 15, 6, 'Y'], [94, 15, 6, 'B']], honey: [[94, 75, 6]],
+    drops: [[50, 15, 4], [50, 145, 4.5]] },
+  { name: 'Kaksi kerrosta', maxLoss: 0.2, par: 30, gaps: [],
+    walls: [[14, 50, 86, 12], [0, 105, 86, 12]], drains: [[7, 56, 7], [93, 111, 7]], honey: [[7, 30, 6]],
+    drops: [[50, 15, 4], [50, 85, 4], [50, 150, 4]] },
+  { name: 'Hunajapurkki', maxLoss: 0.12, par: 35, gaps: [],
+    walls: [[0, 75, 42, 12], [58, 75, 42, 12]], drains: [[50, 81, 8]], gates: [[0, 35, 100, 5, 'G']],
+    dyes: [[6, 12, 6, 'Y'], [94, 12, 6, 'B']], honey: [[94, 57, 6]], rinses: [[12, 96, 7], [12, 109, 7]],
+    suns: [[9, 126, 10], [31, 126, 10], [53, 126, 10], [75, 126, 10], [97, 126, 10], [20, 144, 10], [42, 144, 10], [64, 144, 10], [86, 144, 10]],
+    drops: [[50, 12, 4], [50, 155, 4.5]] },
+  // ----- Monsuuni: every earlier element together -----
+  // Holes, bumps, suns, moss and gaps in the rim meet colour gates and honey. A slow honeyed drop, a drop held
+  // in moss or against a bump all let the others catch up; a rinse pool washes off the honey that a hole needs.
+  // Intended solutions: 81: V A O A (merge first, to roll over the small hole)   82: A V   83: O V A V (blue first,
+  //   so the drop ends in the honey lane, not the rinse lane)   84: V Y   85: A V   86: O A V A (stop under the first
+  //   hole and go left in the shade, not along the sunny ridge)   87: A O Y A V Y A O A V (merge, then blue, then
+  //   round the red pool to yellow)   88: Y V   89: V O A V A   90: A V A O A V A
+  { name: 'Kasvu ja kenno', maxLoss: 0.2, par: 30, gaps: [['t', 85, 103, 'tr'], ['r', -3, 15, 'tr']],
+    walls: [[14, 50, 86, 5], [0, 105, 86, 5]], drains: [[7, 52.5, 4.5], [93, 107.5, 7]], honey: [[50, 99.5, 5]],
+    drops: [...R(3.5, [[20, 20], [50, 20], [80, 20]]), [50, 150, 4]] },
+  { name: 'Sininen ankkuri', maxLoss: 0.2, par: 25, gaps: [['l', 85, 163], ['r', 85, 163]],
+    gates: [[0, 78, 100, 5, 'B']], dyes: [[50, 55, 6, 'B']], honey: [[50, 100, 6]], suns: [[22, 120, 8]],
+    drops: [[50, 20, 4], [65, 140, 4], [85, 140, 4]] },
+  { name: 'Väärä pesu', maxLoss: 0.2, par: 30, gaps: [],
+    walls: [[14, 100, 86, 12]], drains: [[7, 106, 7]], gates: [[0, 50, 100, 5, 'G']],
+    dyes: [[6, 15, 6, 'Y'], [94, 15, 6, 'B']], honey: [[6, 75, 6]], rinses: [[94, 75, 6]],
+    drops: [[50, 15, 4], [50, 150, 4.5]] },
+  { name: 'Sammalkiinniotto', maxLoss: 0.25, par: 20, gaps: [['t', -3, 103], ['b', -3, 103]],
+    moss: [[40, 0, 20, 160]], honey: [[25, 40, 6]], suns: [[6, 85, 5]],
+    drops: [[25, 40, 4], [50, 120, 4]] },
+  { name: 'Kaksi porttia, yksi kenno', maxLoss: 0.2, par: 25, gaps: [['l', 105, 163], ['r', 105, 163]],
+    walls: [[48, 0, 4, 100]], gates: [[0, 100, 48, 5, 'O'], [52, 100, 48, 5, 'P']],
+    dyes: [[25, 45, 6, 'R'], [25, 70, 6, 'Y'], [75, 45, 6, 'R'], [75, 70, 6, 'B']], honey: [[25, 130, 6]],
+    drops: [[25, 20, 4], [75, 20, 4]] },
+  { name: 'Varjon kautta', maxLoss: 0.1, par: 35, gaps: [],
+    walls: [[0, 50, 86, 12], [14, 105, 86, 12]], drains: [[93, 56, 7], [7, 111, 7]], honey: [[94, 15, 6]],
+    suns: [[30, 99, 9], [50, 99, 9], [70, 99, 9]],
+    drops: [[20, 15, 4], [50, 150, 4]] },
+  { name: 'Sekoitus', maxLoss: 0.2, par: 40, gaps: [],
+    walls: [[0, 120, 43, 12], [57, 120, 43, 12]], drains: [[50, 126, 7]], gates: [[0, 80, 100, 5, 'G']],
+    dyes: [[6, 8, 6, 'Y'], [94, 8, 6, 'B'], [50, 8, 6, 'R']], honey: [[6, 100, 6]],
+    drops: [[25, 20, 4], [75, 20, 4], [50, 150, 4]] },
+  { name: 'Kivikko', maxLoss: 0.25, par: 25, gaps: [['l', -3, 163], ['r', -3, 163]],
+    rocks: [[30, 80, 6], [70, 80, 6], [50, 50, 5], [50, 110, 5]], honey: [[35, 20, 6]], suns: [[80, 150, 7]],
+    drops: [[35, 20, 4], [80, 135, 4]] },
+  { name: 'Pitkä matka', maxLoss: 0.12, par: 40, gaps: [],
+    walls: [[0, 75, 86, 12]], drains: [[93, 81, 7]], gates: [[0, 35, 100, 5, 'G']],
+    dyes: [[6, 12, 6, 'Y'], [94, 12, 6, 'B']], moss: [[0, 42, 100, 20]], honey: [[94, 66, 6]], rinses: [[6, 95, 7]],
+    suns: [[20, 115, 9], [40, 115, 9], [60, 115, 9], [80, 115, 9], [10, 132, 9], [30, 132, 9], [50, 132, 9], [70, 132, 9], [90, 132, 9]],
+    drops: [[50, 12, 4], ...R(3.5, [[30, 152], [70, 152]])] },
+  { name: 'Sadekausi', maxLoss: 0.06, par: 50, gaps: [],
+    walls: [[48, 0, 4, 50], [0, 110, 43, 12], [57, 110, 43, 12]], drains: [[50, 116, 7]], gates: [[0, 75, 100, 5, 'P']],
+    dyes: [[25, 69, 5, 'R'], [75, 69, 5, 'B']], honey: [[30, 104.5, 5]], rinses: [[94, 128, 6]],
+    suns: [[28, 141, 10], [50, 141, 10], [72, 141, 10]],
+    drops: R(3.5, [[25, 15], [75, 15], [20, 150], [80, 150]]) },
+
+  // ----- Kumpareet: hills and hollows in the leaf -----
+  // Left alone, a drop rolls down off a hill and to the bottom of a hollow. Tilting harder than the slope
+  // overrides it: a third of full tilt for k 1, more than half for k 2 (a hollow that holds against half tilt).
+  // Open rims make the terrain the way to merge: a hollow gathers drops where no wall would.
+  // Intended solutions: 91: YO~ and wait (the steep hollow keeps what it gathered)   95: gather each pair in its
+  //   hollow, then cross the ridge at full tilt   100: A~ down past the holes, O~ the left drop into the hollow
+  //   (the right one waits at the wall), then V~ brings the right one in while the hollow holds the rest
+  { name: 'Notko', maxLoss: 0.3, par: 15, gaps: [['l', -3, 163], ['r', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    dips: [[50, 80, 34, 2]], drops: [...R(4, [[50, 54], [27, 84], [73, 76]]), [24, 136, 4]] },
+  { name: 'Kumpu', maxLoss: 0.25, par: 20, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[50, 80, 30]], drops: R(4, [[44, 72], [57, 90], [50, 18], [50, 142]]) },
+  { name: 'Kaksi notkoa', maxLoss: 0.25, par: 25, gaps: [['l', -3, 163], ['r', -3, 163]],
+    dips: [[28, 45, 24], [72, 115, 24]], drops: R(4, [[16, 36], [40, 56], [60, 104], [84, 126], [50, 80]]) },
+  { name: 'Turvasatama', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    dips: [[50, 80, 22, 2]], drains: [[24, 42, 5.5], [76, 42, 5.5], [24, 118, 5.5], [76, 118, 5.5]],
+    drops: [...R(3.5, [[18, 10], [82, 10], [18, 150], [82, 150]]), [50, 80, 4.5]] },
+  { name: 'Harjanne', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[10, 80, 13, 2], [30, 80, 13, 2], [50, 80, 13, 2], [70, 80, 13, 2], [90, 80, 13, 2]],
+    dips: [[30, 24, 18, 1.5], [70, 136, 18, 1.5]], drops: R(4, [[22, 30], [40, 16], [60, 130], [80, 142]]) },
+  { name: 'Aurinkokuoppa', maxLoss: 0.2, par: 25, gaps: [['t', -3, 103], ['b', -3, 103]],
+    dips: [[50, 80, 30]], suns: [[50, 80, 12]], drops: R(4, [[50, 57], [31, 94], [69, 94], [8, 80], [92, 80]]) },
+  { name: 'Rinne', maxLoss: 0.2, par: 30, gaps: [['l', -3, 163], ['r', -3, 163]],
+    hills: [[50, -20, 80, 0.6]], dips: [[50, 132, 24, 1.5]],
+    drains: [[10, 75, 6.5], [34, 75, 6.5], [66, 75, 6.5], [90, 75, 6.5]],
+    drops: R(3.6, [[18, 18], [38, 14], [62, 14], [82, 18], [50, 28]]) },
+  { name: 'Kumpuileva niitty', maxLoss: 0.2, par: 40, gaps: [['l', -3, 163], ['r', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    dips: [[25, 40, 16, 1.7], [75, 40, 16, 1.7], [50, 80, 16, 1.7], [25, 120, 16, 1.7], [75, 120, 16, 1.7]],
+    hills: [[50, 40, 14], [25, 80, 14], [75, 80, 14], [50, 120, 14]],
+    drops: R(3.5, [[30, 46], [70, 34], [46, 86], [30, 114], [70, 126]]) },
+  { name: 'Vuoristorata', maxLoss: 0.2, par: 35, gaps: [],
+    walls: [[0, 50, 75, 5], [25, 105, 75, 5]],
+    hills: [[50, 25, 18, 1.5], [50, 135, 18, 1.5]], dips: [[30, 80, 15, 1.5], [70, 80, 15, 1.5]],
+    drops: R(4, [[12, 15], [88, 15], [30, 80], [70, 80], [15, 140], [85, 140]]) },
+  { name: 'Maanvyöry', maxLoss: 0.15, par: 40, gaps: [['l', -3, 163], ['t', -3, 103], ['b', -3, 103]],
+    hills: [[50, 40, 38]], dips: [[50, 128, 20, 2]], drains: [[16, 106, 6], [84, 106, 6]],
+    drops: [...R(3.5, [[50, 31], [41, 40], [59, 40], [50, 49]]), [50, 128, 4]] },
+];
+
+// English names, in the same order as PISARA_WORLDS and PISARA_LEVELS
+const PISARA_WORLDS_EN = ['Dew', 'Rain Shower', 'Heatwave', 'Moss', 'Thunder', 'Pond', 'Watercolours', 'Honey', 'Monsoon', 'Hillocks'];
+const PISARA_LEVEL_NAMES_EN = [
+  'First Touch', 'Three Dewdrops', 'Four Corners', 'The Divide', 'Hole in the Leaf',
+  'Maze', 'Holey Leaf', 'Narrow Corridors', 'Grow First', 'Storm',
+  'Bumps', 'Two Rooms', 'Row of Holes', 'The Ring', 'The Bend',
+  'Stone Gate', 'Raindrops', 'Compartments', 'Slalom', 'Rain Shower',
+  'Patch of Sun', 'Two Patches', 'Shady Passage', 'Scorcher', 'Scorch and Holes',
+  'Hot Floor', 'Stone Desert', 'Hot Corridor', 'Dew Pearls', 'Heatwave',
+  'Soft Moss', 'Moss Island', 'Slow Bend', 'Moss and Holes', 'Brakes',
+  'Mossy Rocks', 'Warm Moss', 'Labyrinth', 'Wet Meadow', 'Moss',
+  'Lightning', 'Hail', 'Thundercloud', 'Narrow Bridge', 'Floodgates',
+  'Eye of the Storm', 'Drizzle', 'The Dam', 'Gust of Wind', 'Thunder',
+  'Two Worlds', 'Ring Road', 'Moss Maze', 'Downpour', 'Sundial',
+  'Bottleneck', 'Double Labyrinth', 'Trial by Fire', 'Dark Pond', 'The Last Drop',
+  'First Colour', 'Two Colours', 'Green', 'Orange and Purple', 'Rinse',
+  'Fetch', 'Two Gates', 'Colours and Holes', 'Three Mixes', 'Rainbow',
+  'Honeycomb', 'Catch-up', 'Sticky Bridge', 'Overtaking', 'Wash', 'Anchor', 'Scorching Sun', 'Green Honey', 'Two Floors', 'Honey Jar',
+  'Grow and Comb', 'Blue Anchor', 'Wrong Wash', 'Mossy Catch', 'Two Gates, One Comb', 'Through the Shade', 'The Mix', 'Rockfield', 'Long Way Down', 'Rainy Season',
+  'The Hollow', 'The Hill', 'Two Hollows', 'Safe Harbour', 'The Ridge', 'Sun Trap', 'The Slope', 'Rolling Meadow', 'Roller Coaster', 'Landslide',
+];
+</script>
+<script>
+(() => {
+'use strict';
+
+const W = 100, H = 160;
+const LEVELS = PISARA_LEVELS, WORLDS = PISARA_WORLDS;
+
+// ---------- Colours (Vesivärit, levels 61–70) ----------
+// A drop's colour is the set of primary pigments in it, as bits; amounts do not matter, like watercolours:
+// yellow + blue = green, red + yellow = orange, red + blue = purple, all three = mud (passes no gate).
+// Dye pools add their primary, rinse pools wash the colour off, and a coloured gate lets through only a
+// drop of exactly its colour.
+const PIGMENT = { R: 1, Y: 2, B: 4, O: 3, G: 6, P: 5 };
+const MUD = 7;
+const HONEY_RGB = '214, 132, 26';
+const COLOUR_RGB = { 1: '226, 72, 62', 2: '242, 200, 56', 4: '58, 123, 224', 3: '240, 138, 44', 6: '63, 174, 90', 5: '142, 90, 214', 7: '122, 90, 58' };
+
+// ---------- Language ----------
+// Finnish on Finnish-language devices, English elsewhere; the FI/EN switch in the menu overrides and is remembered.
+const IN_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// A playable ad (tools/mainos.mjs) sets window.PISARA_MAINOS before this script: touch only, nothing saved,
+// and the ad shows its own screens when a level is cleared or lost.
+const AD = window.PISARA_MAINOS || null;
+const LANG_KEY = 'pisara-kieli';
+// colour symbols (▲ ● ■) for the Vesivärit levels: off by default, switched on from the menu and remembered
+const SYMBOLS_KEY = 'pisara-symbolit';
+let showSymbols = (() => { try { return adStore.getItem(SYMBOLS_KEY) !== '0'; } catch (e) { return true; } })();   // on unless turned off
+let lang = (() => {
+  if (AD) return AD.lang;
+  try { const s = adStore.getItem(LANG_KEY); if (s === 'fi' || s === 'en') return s; } catch (e) {}
+  return /^fi\b/i.test(navigator.language || '') ? 'fi' : 'en';
+})();
+
+const STRINGS = {
+  fi: {
+    level: n => `Taso ${n}`,
+    drops: n => n + (n === 1 ? ' pisara' : ' pisaraa'),
+    water: 'Vettä', limit: 'raja', waterAria: 'Vettä jäljellä',
+    menuAria: 'Tasovalikko', restartAria: 'Aloita taso alusta', symbolsAria: 'Värisymbolit (avuksi värien tunnistamiseen)', tiltAria: 'Kallistusohjaus (pois päältä ohjaat koskettamalla)', privacy: 'Tietosuoja',
+    lead: 'Kallista lotuksenlehteä ja ohjaa vesipisarat yhteen. Taso on läpi, kun jäljellä on yksi pisara ja vettä on yhä vähintään tason rajan verran. 100 tasoa kymmenessä maailmassa.',
+    how: [
+      ['Puhelin', 'kallista. Asento, jossa pidät puhelinta tason alkaessa, on suora.'],
+      [IN_APP ? 'Kosketus' : 'Kosketus tai hiiri', 'paina ruutua siihen suuntaan, johon haluat kallistaa.'],
+      IN_APP ? null : ['Näppäimistö', 'nuolinäppäimet, R aloittaa alusta.'],
+      ['Reiät', 'reikää pienempi pisara putoaa läpi ja sen vesi menetetään. Isompi pisara vierii yli.'],
+      ['Roiskeet', 'kova törmäys irrottaa pikkupisaroita, jotka haihtuvat, ellet kerää niitä.'],
+    ],
+    worlds: 'Maailmat', locked: 'lukittu', play: 'Pelaa', resume: 'Jatka',
+    levelAria: (n, name, loss, locked) => `Taso ${n}: ${name}, saa menettää ${loss} % vedestä${locked ? ', lukittu' : ''}`,
+    oneDrop: 'Yksi pisara!', allCleared: 'Kaikki tasot läpäisty!', tooMuchLost: 'Liikaa vettä menetetty',
+    goalCleared: 'Taso läpäisty', goalWater: 'Vettä säilyi vähintään 95 %', goalTime: t => 'Aika enintään ' + t,
+    waterLeftLimit: (p, lim) => `vettä jäljellä (raja ${lim})`, newBest: 'uusi ennätys', best: t => 'ennätys ' + t,
+    waterLeft: 'vettä jäljellä', required: 'vaaditaan',
+    next: 'Seuraava taso', retry: 'Uudelleen', playAgain: 'Pelaa uudelleen', tryAgain: 'Yritä uudelleen', levels: 'Tasot',
+    skipAria: n => `Ohita taso (ohituksia jäljellä ${n})`, skipButton: n => `Ohita taso (${n})`,
+    skipBack: (n, all) => `Ohitus palautui: ohituksia jäljellä ${n}/${all}.`, skippedAria: ', ohitettu',
+    buyAria: 'Ohitukset loppuivat: osta lisää', moreSkips: 'Osta ohituksia', shopEyebrow: 'Ohitukset',
+    shopTitle: 'Ohitukset loppuivat', cancel: 'Peruuta',
+    shopInfo: n => `Saat ${n} ohitusta. Ostettu ohitus käytetään kerran. Ilmaiset kolme ohitusta palautuvat edelleen, kun pelaat ohitetun tason läpi.`,
+    buyButton: (n, price) => `Osta ${n} ohitusta · ${price}`, bought: n => `${n} ohitusta lisätty`,
+    buyPending: 'Maksu on kesken. Ohitukset tulevat, kun maksu on valmis.', buyFailed: 'Osto ei onnistunut. Yritä myöhemmin uudelleen.',
+    why: {
+      drain: 'Pisara putosi reiästä läpi. Yhdistä pieniä pisaroita ensin, niin ne kasvavat reikää suuremmiksi ja vierivät yli.',
+      evap: 'Roiskeet haihtuivat. Kallista loivemmin, niin pisarat eivät hajoa törmätessään, tai kerää pikkupisarat nopeasti talteen.',
+      edge: 'Pisara valui reunan aukosta lampeen. Aukot näkyvät tummina kohtina lehden reunassa, useimmiten kulmissa. Jarruta ajoissa niiden lähellä.',
+      sun: 'Aurinko haihdutti vettä. Kierrä kirkkaat läikät tai ylitä ne nopeasti, äläkä jätä pisaraa paistumaan.',
+    },
+    noTiltTouch: 'Kallistus ei ole käytössä tässä näkymässä. Ohjaa painamalla ruutua siihen suuntaan, johon haluat kallistaa.',
+    noTiltDesktop: 'Ohjaa nuolinäppäimillä tai painamalla hiirellä ruutua kallistuksen suuntaan.',
+    decimal: ',', percent: ' %',
+  },
+  en: {
+    level: n => `Level ${n}`,
+    drops: n => n + (n === 1 ? ' drop' : ' drops'),
+    water: 'Water', limit: 'limit', waterAria: 'Water left',
+    menuAria: 'Level menu', restartAria: 'Restart level', symbolsAria: 'Colour symbols (help telling colours apart)', tiltAria: 'Tilt control (when off, steer by touch)', privacy: 'Privacy policy',
+    lead: 'Tilt the lotus leaf and guide the water drops together. A level is cleared when one drop is left and you still have at least the level’s limit of water. 100 levels in ten worlds.',
+    how: [
+      ['Phone', 'tilt it. The way you hold the phone when a level starts counts as flat.'],
+      [IN_APP ? 'Touch' : 'Touch or mouse', 'press the screen in the direction you want to tilt.'],
+      IN_APP ? null : ['Keyboard', 'arrow keys, R restarts.'],
+      ['Holes', 'a drop smaller than a hole falls through and its water is lost. A bigger drop rolls over.'],
+      ['Splashes', 'a hard bump knocks off small droplets that evaporate unless you collect them.'],
+    ],
+    worlds: 'Worlds', locked: 'locked', play: 'Play', resume: 'Continue',
+    levelAria: (n, name, loss, locked) => `Level ${n}: ${name}, may lose ${loss}% of the water${locked ? ', locked' : ''}`,
+    oneDrop: 'One drop!', allCleared: 'All levels cleared!', tooMuchLost: 'Too much water lost',
+    goalCleared: 'Level cleared', goalWater: 'At least 95% of the water kept', goalTime: t => 'Within ' + t,
+    waterLeftLimit: (p, lim) => `water left (limit ${lim})`, newBest: 'new best', best: t => 'best ' + t,
+    waterLeft: 'water left', required: 'required',
+    next: 'Next level', retry: 'Retry', playAgain: 'Play again', tryAgain: 'Try again', levels: 'Levels',
+    skipAria: n => `Skip level (${n} skips left)`, skipButton: n => `Skip level (${n})`,
+    skipBack: (n, all) => `Skip returned: ${n} of ${all} skips left.`, skippedAria: ', skipped',
+    buyAria: 'Out of skips: buy more', moreSkips: 'Buy skips', shopEyebrow: 'Skips',
+    shopTitle: 'Out of skips', cancel: 'Cancel',
+    shopInfo: n => `You get ${n} skips. A bought skip is used once. The three free skips still come back when you clear a skipped level.`,
+    buyButton: (n, price) => `Buy ${n} skips · ${price}`, bought: n => `${n} skips added`,
+    buyPending: 'Payment pending. The skips arrive when the payment completes.', buyFailed: 'The purchase did not go through. Please try again later.',
+    why: {
+      drain: 'A drop fell through a hole. Merge small drops first, so they grow bigger than the hole and roll over it.',
+      evap: 'Splashes evaporated. Tilt more gently so drops don’t break apart when they hit something, or collect the small droplets quickly.',
+      edge: 'A drop ran off the leaf through a gap in the rim. Gaps show as dark spots on the edge, mostly in the corners. Brake in time near them.',
+      sun: 'The sun evaporated water. Go around the bright patches or cross them quickly, and don’t leave a drop to bake.',
+    },
+    noTiltTouch: 'Tilting isn’t available here. Steer by pressing the screen in the direction you want to tilt.',
+    noTiltDesktop: 'Steer with the arrow keys, or press the screen with the mouse in the direction you want to tilt.',
+    decimal: '.', percent: '%',
+  },
+};
+const T = () => STRINGS[lang];
+const levelName = i => lang === 'en' ? PISARA_LEVEL_NAMES_EN[i] : LEVELS[i].name;
+const worldName = w => lang === 'en' ? PISARA_WORLDS_EN[w] : WORLDS[w];
+
+// ---------- Physics constants ----------
+// Drops are treated as near-spheres (a lotus leaf is superhydrophobic), so volume ∝ r³.
+const STEP = 1 / 120;
+const GRAVITY = 210;       // units/s² at full tilt
+const MAX_SPEED = 150;
+const STICK = 36;          // contact-line pinning; small drops need more tilt to break free
+const RESTITUTION = 0.22;
+const SPLIT_SPEED = 72;    // impact speed that tears off a splash droplet
+const EVAP_R = 2.0;        // droplets smaller than this evaporate
+const EVAP_RATE = 0.16;    // radius units per second
+const SUN_RATE = 0.3;      // radius units per second while a drop sits in a sun spot
+const MOSS_DRAG = 5;       // extra velocity decay per second in moss
+const MOSS_GRIP = 3;       // moss holds drops this many times harder
+const HONEY_DRAG = 6;      // extra velocity decay per second for a honeyed drop
+const HONEY_GRIP = 3;      // honey holds a drop this many times harder
+const SENSITIVITY = 2.3;   // ~26° of tilt = full tilt
+const SLOPE = 70;          // units/s² on the steepest part of a hill or hollow; tilting harder than a third overrides it
+
+// ---------- DOM ----------
+const $ = id => document.getElementById(id);
+const cv = $('game'), ctx = cv.getContext('2d');
+const bubbleCv = $('bubble'), bctx = bubbleCv.getContext('2d');
+const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
+
+// ---------- Progress ----------
+const SAVE_KEY = 'pisara-progress-v2';
+// skipped: level numbers skipped and not cleared since. Skips left = SKIPS minus that count, so clearing
+// a skipped level gives its skip back without a separate counter that could drift.
+let progress = { unlocked: 1, best: {}, stars: {}, skipped: [] };
+try { const s = JSON.parse(adStore.getItem(SAVE_KEY)); if (s && s.unlocked) progress = Object.assign(progress, s); } catch (e) {}
+if (!Array.isArray(progress.skipped)) progress.skipped = [];
+// bought: skips bought in the Android app, each used once; paidSkipped: levels skipped with one (no skip comes back);
+// tokens: Google Play purchase tokens already turned into skips, so a purchase is never counted twice
+if (!(progress.bought >= 0)) progress.bought = 0;
+if (!Array.isArray(progress.paidSkipped)) progress.paidSkipped = [];
+if (!Array.isArray(progress.tokens)) progress.tokens = [];
+function save() { try { adStore.setItem(SAVE_KEY, JSON.stringify(progress)); } catch (e) {} }
+
+// every level opens when the one before it is cleared or skipped: the level after the furthest open one
+// opens once that one is done. Run at start too, since a level cleared while it was the last one
+// could not open the world added after it.
+function openNext() {
+  const done = n => progress.stars[String(n)] != null || progress.skipped.includes(n) || progress.paidSkipped.includes(n);
+  while (progress.unlocked < LEVELS.length && done(progress.unlocked)) progress.unlocked++;
+}
+openNext();
+
+const SKIPS = 3;
+const freeSkipsLeft = () => Math.max(0, SKIPS - progress.skipped.length);
+const skipsLeft = () => freeSkipsLeft() + progress.bought;
+// a level can be skipped while it is not cleared yet
+// true opens Kumpareet (levels 91–100) to everyone in the browser, for testing; the app keeps them behind
+// level 90 either way. Clearing a level opened this way opens nothing before it.
+const HILLS_OPEN = true;
+const isOpen = i => i + 1 <= progress.unlocked || (HILLS_OPEN && !IN_APP && i >= 90);
+const canSkip = i => i < LEVELS.length - 1 && !progress.stars[String(i + 1)] && skipsLeft() > 0;
+
+// ---------- State ----------
+let levelIndex = 0, level = LEVELS[0];
+let drops = [], splashes = [], pending = [];
+let state = 'menu';        // menu | paused | play | failing | won | failed
+let time = 0, failTimer = 0;
+let loss = { drain: 0, evap: 0, sun: 0, edge: 0 };   // volume lost, by cause
+let gaps = [];   // gaps in the leaf's rim: { side: 'l'|'r'|'t'|'b', a, b } along that side
+let V0 = 1, remaining = 1;
+let simMode = false;   // set by the test bot: no UI, no live loop stepping
+let physSeed = 1;      // in test mode the physics randomness is seeded, so a walkthrough replays the same way
+function physRand() {
+  if (!simMode) return Math.random();
+  physSeed = (physSeed + 0x6D2B79F5) | 0;
+  let t = Math.imul(physSeed ^ (physSeed >>> 15), 1 | physSeed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+let view = { w: 0, h: 0, dpr: 1, s: 1, ox: 0, oy: 0 };
+
+const vol = d => d.r * d.r * d.r;
+const need = () => 1 - level.maxLoss;
+const pct = v => Math.floor(v * 100 + 1e-6) + T().percent;   // round down, so "left" never looks like it meets the limit when it doesn't
+
+// ---------- Input ----------
+const pointer = { active: false, t: { x: 0, y: 0 }, sx: 0, sy: 0 };
+const keys = new Set();
+const sensor = { ok: false, raw: null, cal: { b: 0, g: 0 }, t: { x: 0, y: 0 } };
+let tilt = { x: 0, y: 0 };
+
+function clampLen(v, max = 1) {
+  const l = Math.hypot(v.x, v.y);
+  return l > max ? { x: v.x / l * max, y: v.y / l * max } : v;
+}
+
+function screenAngle() {
+  const a = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  return ((a % 360) + 360) % 360;
+}
+
+window.addEventListener('deviceorientation', e => {
+  if (AD || e.beta == null || e.gamma == null) return;
+  if (!sensor.ok) { sensor.ok = true; sensor.cal = { b: e.beta, g: e.gamma }; hideToast(); updateTiltToggle(); }
+  sensor.raw = { b: e.beta, g: e.gamma };
+  const db = (e.beta - sensor.cal.b) * Math.PI / 180;
+  const dg = (e.gamma - sensor.cal.g) * Math.PI / 180;
+  let x = Math.sin(dg) * SENSITIVITY, y = Math.sin(db) * SENSITIVITY;
+  const a = screenAngle();
+  if (a === 90) [x, y] = [-y, x];
+  else if (a === 270) [x, y] = [y, -x];
+  else if (a === 180) [x, y] = [-x, -y];
+  const t = clampLen({ x, y });
+  if (Math.hypot(t.x, t.y) < 0.03) { t.x = 0; t.y = 0; }
+  sensor.t = t;
+});
+
+// Tilt control can be switched off, e.g. to play lying down: the drops then follow touch only.
+const TILT_KEY = 'pisara-kallistus';
+let tiltOn = (() => { try { return adStore.getItem(TILT_KEY) !== '0'; } catch (e) { return true; } })();
+function updateTiltToggle() {
+  const b = $('tilt-toggle');
+  b.hidden = !sensor.ok;   // only on a device that reports its tilt
+  b.setAttribute('aria-pressed', String(tiltOn));
+  b.setAttribute('aria-label', T().tiltAria);
+}
+
+function calibrate() {
+  if (sensor.raw && Math.abs(sensor.raw.b) < 75) sensor.cal = { b: sensor.raw.b, g: sensor.raw.g };
+}
+
+function pointerTilt(e) {
+  const cx = view.ox + W * view.s / 2, cy = view.oy + H * view.s / 2;
+  const reach = Math.min(W, H) * view.s * 0.45;
+  pointer.sx = e.clientX; pointer.sy = e.clientY;
+  pointer.t = clampLen({ x: (e.clientX - cx) / reach, y: (e.clientY - cy) / reach });
+}
+cv.addEventListener('pointerdown', e => {
+  unlockAudio();
+  pointer.active = true; pointerTilt(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cv.addEventListener('pointermove', e => { if (pointer.active) pointerTilt(e); });
+const endPointer = () => { pointer.active = false; };
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+
+const KEYMAP = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', a: 'l', d: 'r', w: 'u', s: 'd' };
+window.addEventListener('keydown', e => {
+  unlockAudio();
+  if (KEYMAP[e.key]) { keys.add(KEYMAP[e.key]); e.preventDefault(); }
+  if ((e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'failed' || state === 'won')) startLevel(levelIndex);
+});
+window.addEventListener('keyup', e => { if (KEYMAP[e.key]) keys.delete(KEYMAP[e.key]); });
+window.addEventListener('blur', () => { keys.clear(); pointer.active = false; });
+
+function readTilt() {
+  if (pointer.active) return pointer.t;
+  if (keys.size) {
+    return clampLen({ x: (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), y: (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0) });
+  }
+  if (sensor.ok && tiltOn) return sensor.t;
+  return { x: 0, y: 0 };
+}
+
+// ---------- Audio (starts after first interaction) ----------
+let audio = null;
+function unlockAudio() {
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+}
+// a water "bloop": a sine whose pitch rises as the merged bubble resonates
+function plip(r, gain = 0.12) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const o = audio.createOscillator(), g = audio.createGain();
+  const f = 1500 / Math.sqrt(r);
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * 0.6, t);
+  o.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.07);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + 0.2);
+}
+function chord(up) {
+  if (!audio) return;
+  const notes = up ? [523, 659, 784, 1047] : [392, 330, 262];
+  notes.forEach((f, i) => {
+    const t = audio.currentTime + i * 0.09;
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 0.45);
+  });
+}
+function buzz(ms) { if (simMode) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+// ---------- Level flow ----------
+function makeDrop(x, y, r, c = 0) {
+  return { x, y, r, c, h: 0, vx: 0, vy: 0, ex: 0, ey: 0, evx: 0, evy: 0, fall: null, cool: 0, splitCool: 0 };
+}
+
+function loadDrops() {
+  drops = level.drops.map(([x, y, r, col]) => makeDrop(x, y, r, col ? PIGMENT[col] : 0));
+  V0 = drops.reduce((s, d) => s + vol(d), 0);
+  remaining = 1;
+  gaps = level.gaps ? level.gaps.map(([side, a, b, corner]) => ({ side, a, b, corner })) : makeGaps();
+}
+
+// Gaps in the leaf's rim, from level 11 on. Corners open first (one in Sadekuuro, up to all four
+// near the end); gaps along the sides join in later levels. Placed deterministically per level,
+// clear of drops that start close to the edge. A corner gap is a pair of side gaps that meet there.
+function makeGaps() {
+  if (levelIndex < 10) return [];
+  const k = levelIndex - 10;
+  const nCorners = Math.min(4, 1 + Math.floor(k / 12));
+  const nSides = Math.floor(k / 20);
+  const rnd = rng(levelIndex * 7 + 3);
+  const out = [];
+  const clear = (side, a, b, margin) => !drops.some(d => {
+    const dist = side === 'l' ? d.x : side === 'r' ? W - d.x : side === 't' ? d.y : H - d.y;
+    const along = side === 'l' || side === 'r' ? d.y : d.x;
+    return dist < d.r + margin && along > a - d.r - 3 && along < b + d.r + 3;
+  });
+
+  const corners = ['tl', 'tr', 'bl', 'br'].map(c => [rnd(), c]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  let placed = 0;
+  for (const cn of corners) {
+    if (placed >= nCorners) break;
+    const size = 10 + rnd() * 5 + Math.min(6, k / 8);
+    const vs = cn[0], hs = cn[1];   // 't'/'b' side runs along x, 'l'/'r' side runs along y
+    const ax = hs === 'l' ? [-3, size] : [W - size, W + 3];
+    const ay = vs === 't' ? [-3, size] : [H - size, H + 3];
+    if (!clear(vs, ax[0], ax[1], 7) || !clear(hs, ay[0], ay[1], 7)) continue;
+    out.push({ side: vs, a: ax[0], b: ax[1], corner: cn }, { side: hs, a: ay[0], b: ay[1], corner: cn });
+    placed++;
+  }
+
+  for (let tries = 0, n = 0; n < nSides && tries < 200; tries++) {
+    const pick = rnd() * 520;   // perimeter: two long sides of 160, two short of 100
+    const side = pick < 160 ? 'l' : pick < 320 ? 'r' : pick < 420 ? 't' : 'b';
+    const len = side === 'l' || side === 'r' ? H : W;
+    const size = 12 + rnd() * 6;
+    const a = 10 + rnd() * (len - 20 - size), b = a + size;
+    if (out.some(g => g.side === side && a < g.b + 12 && b > g.a - 12)) continue;
+    if (!clear(side, a, b, 12)) continue;
+    out.push({ side, a, b });
+    n++;
+  }
+  return out;
+}
+const inGap = (side, p) => gaps.some(g => g.side === side && p >= g.a && p <= g.b);
+
+// Keep the screen on while a level is played: tilting the phone does not count as touching it, so the
+// screen would time out mid-level. Menus and result screens let the phone sleep as usual.
+// The Android app uses the keep-awake plugin (WebView has no Wake Lock API); browsers use navigator.wakeLock.
+let wakeLock = null;
+async function screenAwake(on) {
+  if (simMode) return;
+  const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KeepAwake;
+  try {
+    if (plugin) { await (on ? plugin.keepAwake() : plugin.allowSleep()); return; }
+    if (on && !wakeLock && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) {
+      await wakeLock.release(); wakeLock = null;
+    }
+  } catch (e) { wakeLock = null; }
+}
+
+function startLevel(i) {
+  screenAwake(true);
+  levelIndex = i; level = LEVELS[i];
+  loadDrops();
+  splashes = []; pending = [];
+  time = 0; failTimer = 0;
+  loss = { drain: 0, evap: 0, sun: 0, edge: 0 };
+  state = 'play';
+  calibrate();
+  $('menu').hidden = true; $('result').hidden = true;
+  setHudLevel();
+  updateHud();
+  updateSkip();
+  renderBg();
+}
+
+// skip the current level: it stays without stars, and the next level opens and starts right away
+function skipLevel() {
+  if (!canSkip(levelIndex)) return;
+  const n = levelIndex + 1;
+  // the free skips go first: they come back when the level is cleared; a bought one is used up for good
+  if (freeSkipsLeft() > 0) { if (!progress.skipped.includes(n)) progress.skipped.push(n); }
+  else { progress.bought--; if (!progress.paidSkipped.includes(n)) progress.paidSkipped.push(n); }
+  openNext();
+  save();
+  startLevel(levelIndex + 1);
+}
+
+// the skip button shows only where a skip is allowed: an uncleared level other than the last one
+function updateSkip() {
+  const b = $('btn-skip');
+  const cleared = !!progress.stars[String(levelIndex + 1)];
+  b.hidden = cleared || levelIndex >= LEVELS.length - 1;
+  // out of skips: in the Android app the button offers more for sale, elsewhere it stays dimmed
+  const buy = skipsLeft() <= 0 && storeReady();
+  b.disabled = skipsLeft() <= 0 && !buy;
+  $('skip-count').textContent = buy ? '+' : skipsLeft();
+  b.setAttribute('aria-label', buy ? T().buyAria : T().skipAria(skipsLeft()));
+}
+$('btn-skip').addEventListener('click', () => {
+  unlockAudio();
+  if (state !== 'play' && state !== 'failing') return;
+  if (skipsLeft() > 0) skipLevel(); else if (storeReady()) openShop();
+});
+
+// ---------- Skips for sale (Android app, Google Play Billing) ----------
+// One consumable product gives SHOP_SKIPS skips. A purchase is first written into the progress (keyed by its token),
+// then consumed, so a crash in between can only lead to it being found again and consumed, never counted twice.
+// Purchases left unconsumed (an interrupted purchase, or a pending payment that went through later) are picked up
+// when the app starts or comes back to the foreground.
+const SHOP_ID = 'ohitukset_3', SHOP_SKIPS = 3;
+const billing = IN_APP && window.Capacitor.Plugins && window.Capacitor.Plugins.NativePurchases;
+let shopProduct = null, shopBusy = false;
+const storeReady = () => !!(billing && shopProduct);
+
+function grantPurchase(t) {
+  if (!t || t.productIdentifier !== SHOP_ID || t.purchaseState !== '1' || !t.purchaseToken) return false;
+  if (progress.tokens.includes(t.purchaseToken)) return false;
+  progress.tokens = progress.tokens.concat(t.purchaseToken).slice(-50);
+  progress.bought += SHOP_SKIPS;
+  save();
+  updateSkip();
+  return true;
+}
+async function consume(t) {
+  try { await billing.consumePurchase({ purchaseToken: t.purchaseToken }); } catch (e) {}   // retried at the next start
+}
+async function recoverPurchases() {
+  if (!billing) return;
+  try {
+    const { purchases } = await billing.getPurchases({ productType: 'inapp' });
+    for (const t of purchases || []) {
+      if (t.productIdentifier !== SHOP_ID || t.purchaseState !== '1') continue;
+      if (grantPurchase(t)) showToast(T().bought(SHOP_SKIPS), 2500);
+      await consume(t);
+    }
+  } catch (e) {}
+}
+async function initShop() {
+  if (!billing) return;
+  try {
+    const { isBillingSupported } = await billing.isBillingSupported();
+    if (!isBillingSupported) return;
+    const { products } = await billing.getProducts({ productIdentifiers: [SHOP_ID], productType: 'inapp' });
+    shopProduct = (products || []).find(p => p.identifier === SHOP_ID) || null;
+    await recoverPurchases();
+  } catch (e) { shopProduct = null; }
+  updateSkip();
+}
+
+// the shop opens in the result panel, over a paused level or over the fail screen
+let shopReturn = null;
+function openShop() {
+  if (!storeReady()) return;
+  const fromPlay = state === 'play' || state === 'failing';
+  if (fromPlay) state = 'paused';
+  shopReturn = fromPlay ? 'play' : 'result';
+  $('res-eyebrow').textContent = T().shopEyebrow;
+  $('res-title').textContent = T().shopTitle;
+  $('res-facts').innerHTML = '<p>' + T().shopInfo(SHOP_SKIPS) + '</p>';
+  $('res-stars').hidden = true;
+  setActions([[T().buyButton(SHOP_SKIPS, shopProduct.priceString), buySkips, true], [T().cancel, closeShop]]);
+  $('result').hidden = false;
+}
+function closeShop() {
+  if (shopReturn === 'play') { $('result').hidden = true; state = 'play'; calibrate(); screenAwake(true); }
+  else fail();   // back to the fail screen, now with the skip button if skips were bought
+  shopReturn = null;
+}
+async function buySkips() {
+  if (shopBusy || !storeReady()) return;
+  shopBusy = true;
+  try {
+    const t = await billing.purchaseProduct({ productIdentifier: SHOP_ID, productType: 'inapp', isConsumable: true, autoAcknowledgePurchases: false });
+    if (grantPurchase(t)) showToast(T().bought(SHOP_SKIPS), 2500);
+    await consume(t);
+    closeShop();
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    if (/pending/i.test(msg)) showToast(T().buyPending, 5000);
+    else if (!/cancel/i.test(msg)) showToast(T().buyFailed, 4000);
+  } finally { shopBusy = false; }
+}
+
+function setHudLevel() {
+  $('hud-level').textContent = T().level(levelIndex + 1);
+  $('hud-name').textContent = worldName(Math.floor(levelIndex / 10)) + ' · ' + levelName(levelIndex);
+  $('meter-need').textContent = pct(need());
+  $('meter-mark').style.left = `calc(${need() * 100}% - 1px)`;
+  updateSymbolsToggle();
+}
+
+function fmt(t) { return t.toFixed(1).replace('.', T().decimal) + ' s'; }
+
+function win(kept) {
+  if (simMode) { state = 'won'; return; }
+  state = 'won';
+  screenAwake(false);
+  const key = String(levelIndex + 1);
+  const goals = [
+    [true, T().goalCleared],
+    [kept >= 0.95, T().goalWater],
+    [time <= level.par, T().goalTime(fmt(level.par))],
+  ];
+  const n = goals.filter(g => g[0]).length;
+  if (AD) { chord(true); buzz([20, 40, 30]); AD.won(levelIndex, n); return; }
+  const prevBest = progress.best[key];
+  const isBest = prevBest == null || time < prevBest;
+  if (isBest) progress.best[key] = time;
+  progress.stars[key] = Math.max(progress.stars[key] || 0, n);
+  openNext();
+  // clearing a level that was skipped earlier gives its skip back
+  const skipBack = progress.skipped.includes(levelIndex + 1);
+  if (skipBack) progress.skipped = progress.skipped.filter(s => s !== levelIndex + 1);
+  progress.paidSkipped = progress.paidSkipped.filter(s => s !== levelIndex + 1);
+  save();
+  updateSkip();
+  chord(true); buzz([20, 40, 30]);
+
+  const last = levelIndex === LEVELS.length - 1;
+  $('res-eyebrow').textContent = T().level(levelIndex + 1) + ' · ' + levelName(levelIndex);
+  $('res-title').textContent = last ? T().allCleared : T().oneDrop;
+  $('res-facts').innerHTML =
+    `<div><b>${pct(kept)}</b><span>${T().waterLeftLimit(pct(kept), pct(need()))}</span></div>` +
+    `<div><b>${fmt(time)}</b><span>${isBest ? T().newBest : T().best(fmt(prevBest))}</span></div>` +
+    (skipBack ? `<p>${T().skipBack(skipsLeft(), SKIPS)}</p>` : '');
+  $('res-stars').innerHTML = goals.map(([ok, label]) => `<div class="star-row${ok ? '' : ' off'}"><i>★</i>${label}</div>`).join('');
+  $('res-stars').hidden = false;
+  setActions(last
+    ? [[T().playAgain, () => startLevel(levelIndex), true], [T().levels, openMenu]]
+    : [[T().next, () => startLevel(levelIndex + 1), true], [T().retry, () => startLevel(levelIndex)], [T().levels, openMenu]]);
+  setTimeout(() => { if (state === 'won') $('result').hidden = false; }, 700);
+}
+
+function fail() {
+  if (simMode) { state = 'failed'; return; }
+  state = 'failed';
+  screenAwake(false);
+  chord(false); buzz(120);
+  if (AD) { AD.failed(levelIndex); return; }
+  $('res-eyebrow').textContent = T().level(levelIndex + 1) + ' · ' + levelName(levelIndex);
+  $('res-title').textContent = T().tooMuchLost;
+  const cause = Object.keys(loss).reduce((a, b) => loss[b] > loss[a] ? b : a);
+  const why = T().why[cause];
+  $('res-facts').innerHTML =
+    `<div><b>${pct(Math.max(0, remaining))}</b><span>${T().waterLeft}</span></div>` +
+    `<div><b>${pct(need())}</b><span>${T().required}</span></div>` +
+    `<p>${why}</p>`;
+  $('res-stars').hidden = true;
+  const actions = [[T().tryAgain, () => startLevel(levelIndex), true], [T().levels, openMenu]];
+  if (canSkip(levelIndex)) actions.splice(1, 0, [T().skipButton(skipsLeft()), skipLevel]);
+  else if (levelIndex < LEVELS.length - 1 && storeReady()) actions.splice(1, 0, [T().moreSkips, openShop]);
+  setActions(actions);
+  $('result').hidden = false;
+}
+
+function setActions(list) {
+  const row = $('res-actions'); row.innerHTML = '';
+  list.forEach(([label, fn, primary]) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (primary ? ' primary' : '');
+    b.textContent = label; b.addEventListener('click', () => { unlockAudio(); fn(); });
+    row.appendChild(b);
+  });
+  const first = row.querySelector('.primary');
+  if (first) setTimeout(() => first.focus({ preventScroll: true }), 750);
+}
+
+function openMenu() {
+  if (state === 'play') state = 'paused';
+  screenAwake(false);
+  buildGrid();
+  $('result').hidden = true; $('menu').hidden = false;
+  $('btn-play').textContent = state === 'paused' ? T().resume : T().play;
+}
+
+let menuWorld = 0;
+function buildGrid(world) {
+  menuWorld = world != null ? world : Math.floor(levelIndex / 10);
+  updateSymbolsToggle();
+  const tabs = $('world-tabs'); tabs.innerHTML = '';
+  WORLDS.forEach((name, w) => {
+    const b = document.createElement('button');
+    b.className = 'world';
+    b.disabled = !isOpen(w * 10);
+    b.setAttribute('aria-pressed', String(w === menuWorld));
+    let st = 0;
+    for (let i = w * 10; i < w * 10 + 10; i++) st += progress.stars[String(i + 1)] || 0;
+    b.innerHTML = `${worldName(w)}<small>${b.disabled ? T().locked : st + ' / 30 ★'}</small>`;
+    b.addEventListener('click', () => buildGrid(w));
+    tabs.appendChild(b);
+  });
+  const g = $('level-grid'); g.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    if (Math.floor(i / 10) !== menuWorld) return;
+    const b = document.createElement('button');
+    b.className = 'lvl' + (i === levelIndex ? ' current' : '');
+    b.disabled = !isOpen(i);
+    const st = progress.stars[String(i + 1)] || 0;
+    const skipped = progress.skipped.includes(i + 1) || progress.paidSkipped.includes(i + 1);
+    b.innerHTML = `${i + 1}<small>${st ? '★'.repeat(st) : skipped ? '↷' : '&nbsp;'}</small>`;
+    b.setAttribute('aria-label', T().levelAria(i + 1, levelName(i), Math.round(L.maxLoss * 100), b.disabled) + (skipped ? T().skippedAria : ''));
+    b.addEventListener('click', () => begin(i));
+    g.appendChild(b);
+  });
+}
+
+let askedSensor = false;
+async function begin(i) {
+  unlockAudio();
+  if (!askedSensor) {
+    askedSensor = true;
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        await DeviceOrientationEvent.requestPermission();
+      }
+    } catch (e) {}
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+    setTimeout(() => {
+      if (sensor.ok) return;
+      const touch = matchMedia('(pointer: coarse)').matches;
+      showToast(touch
+        ? T().noTiltTouch
+        : T().noTiltDesktop, 6000);
+    }, 1200);
+  }
+  startLevel(i);
+}
+
+$('btn-play').addEventListener('click', () => {
+  if (state === 'paused') { state = 'play'; $('menu').hidden = true; calibrate(); screenAwake(true); return; }
+  begin(Math.min(progress.unlocked, LEVELS.length) - 1);
+});
+$('btn-menu').addEventListener('click', openMenu);
+
+// fill every fixed text on the page in the current language
+// The symbols toggle sits in the menu once Vesivärit (levels 61–70) is open, and in the game's top bar on
+// those levels, since only they have colours. Both buttons switch the same setting.
+function updateSymbolsToggle() {
+  const menu = $('symbols-toggle'), hud = $('symbols-hud');
+  menu.hidden = !LEVELS.some((L, i) => isOpen(i) && (L.gates || L.dyes));   // once a colour level is open
+  hud.hidden = !(level.gates || level.dyes);
+  for (const b of [menu, hud]) {
+    b.setAttribute('aria-pressed', String(showSymbols));
+    b.setAttribute('aria-label', T().symbolsAria);
+  }
+}
+const toggleSymbols = () => {
+  showSymbols = !showSymbols;
+  try { adStore.setItem(SYMBOLS_KEY, showSymbols ? '1' : '0'); } catch (e) {}
+  updateSymbolsToggle();
+  renderBg();   // gates and dye pools are drawn into the cached background
+};
+$('symbols-toggle').addEventListener('click', toggleSymbols);
+$('symbols-hud').addEventListener('click', toggleSymbols);
+$('tilt-toggle').addEventListener('click', () => {
+  tiltOn = !tiltOn;
+  try { adStore.setItem(TILT_KEY, tiltOn ? '1' : '0'); } catch (e) {}
+  if (tiltOn) calibrate();   // the way the phone is held now counts as level
+  updateTiltToggle();
+});
+
+function applyLang() {
+  const s = T();
+  updateSymbolsToggle();
+  updateTiltToggle();
+  document.documentElement.lang = lang;
+  $('btn-menu').setAttribute('aria-label', s.menuAria);
+  $('btn-restart').setAttribute('aria-label', s.restartAria);
+  $('t-water').textContent = s.water;
+  $('t-limit').textContent = s.limit;
+  $('meter').setAttribute('aria-label', s.waterAria);
+  const other = lang === 'fi' ? 'en' : 'fi';
+  $('privacy-link').textContent = s.privacy;
+  $('privacy-link').href = '#' + (lang === 'en' ? '#en' : '');
+  $('lang-toggle').textContent = other.toUpperCase();
+  $('lang-toggle').lang = other;
+  $('lang-toggle').setAttribute('aria-label', other === 'en' ? 'In English' : 'Suomeksi');
+  $('t-lead').textContent = s.lead;
+  $('t-how').innerHTML = s.how.filter(Boolean).map(([label, text]) => `<li><b>${label}:</b> ${text}</li>`).join('');
+  $('t-worlds').textContent = s.worlds;
+  $('btn-play').textContent = state === 'paused' ? s.resume : s.play;
+}
+function setLang(l) {
+  if (l === lang) return;
+  lang = l;
+  try { adStore.setItem(LANG_KEY, l); } catch (e) {}
+  applyLang();
+  buildGrid(menuWorld);
+  setHudLevel();
+  updateHud();
+  updateSkip();
+}
+$('lang-toggle').addEventListener('click', () => setLang(lang === 'fi' ? 'en' : 'fi'));
+
+// leaving the app or tab mid-level pauses the game
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') openMenu(); });
+
+// Android back button inside the Capacitor app: back to the level menu, or close the app from the menu
+const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+if (capApp) capApp.addListener('resume', () => recoverPurchases());
+if (capApp) capApp.addListener('backButton', () => { if ($('menu').hidden) openMenu(); else capApp.exitApp(); });
+$('btn-restart').addEventListener('click', () => { unlockAudio(); if (state !== 'menu') startLevel(levelIndex); });
+
+let toastTimer = 0;
+function showToast(text, ms) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast() { $('toast').hidden = true; }
+
+function updateHud() {
+  const n = drops.filter(d => !d.fall && d.r >= EVAP_R).length;
+  $('hud-count').textContent = T().drops(n);
+  $('hud-time').textContent = fmt(time);
+  const r = Math.max(0, remaining);
+  $('meter-value').textContent = pct(r);
+  $('meter-fill').style.width = (r * 100).toFixed(1) + '%';
+  $('meter-fill').classList.toggle('low', r < need() + 0.05);
+  $('meter').setAttribute('aria-valuenow', Math.round(r * 100));
+}
+
+// ---------- Physics ----------
+// Deformation lives in "doubled-angle" space: (ex, ey) = amount·(cos 2θ, sin 2θ), stretch along θ.
+// Each drop rings like a damped spring; smaller drops ring faster, as real ones do.
+function ringFreq(r) { return 70 / Math.pow(r, 0.75); }
+
+function hit(d, nx, ny) {
+  const vn = d.vx * nx + d.vy * ny;
+  if (vn >= 0) return;
+  const impact = -vn;
+  const e = d.h ? 0 : RESTITUTION;   // honey does not bounce
+  d.vx -= (1 + e) * vn * nx; d.vy -= (1 + e) * vn * ny;
+  // squash flat against the surface
+  const a2 = 2 * Math.atan2(ny, nx);
+  const kick = impact * 0.1;
+  d.evx -= Math.cos(a2) * kick; d.evy -= Math.sin(a2) * kick;
+  if (impact > 28) buzz(Math.min(25, impact / 5));
+  if (impact > SPLIT_SPEED && d.r > 2.6 && d.splitCool <= 0 && !d.h) split(d, nx, ny, impact);
+}
+
+// a hard impact tears a small droplet off the rim
+function split(d, nx, ny, impact) {
+  const V = vol(d);
+  const frac = 0.06 + physRand() * 0.05;
+  const fr = Math.cbrt(V * frac);
+  d.r = Math.cbrt(V * (1 - frac));
+  d.splitCool = 0.35;
+  const sgn = physRand() < 0.5 ? -1 : 1;
+  const tx = -ny * sgn, ty = nx * sgn;
+  const f = makeDrop(d.x + tx * (d.r + fr + 0.2) + nx * fr * 0.5, d.y + ty * (d.r + fr + 0.2) + ny * fr * 0.5, fr, d.c);
+  f.h = d.h;
+  f.vx = d.vx * 0.6 + tx * impact * 0.45 + nx * impact * 0.25;
+  f.vy = d.vy * 0.6 + ty * impact * 0.45 + ny * impact * 0.25;
+  f.cool = 0.4;
+  pending.push(f);
+  for (let i = 0; i < 5; i++) {
+    const a = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2, v = 20 + Math.random() * 30;
+    splashes.push({ x: d.x - nx * d.r, y: d.y - ny * d.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.3 + Math.random() * 0.4, life: 0.3 + Math.random() * 0.2 });
+  }
+  plip(fr * 2, 0.06);
+}
+
+// Corner radius of a ridge: half its thickness for slim ridges (a capsule), at most 3 units for big blocks,
+// so a big block reads as the rectangle it is. Drawing and collision both use this.
+const wallRadius = (ww, wh) => Math.min(ww, wh, 6) / 2;
+
+function collideWalls(d) {
+  // gaps in the rim: once the drop's centre is past the edge it tips over into the pond
+  if ((d.x < 0 && inGap('l', d.y)) || (d.x > W && inGap('r', d.y)) || (d.y < 0 && inGap('t', d.x)) || (d.y > H && inGap('b', d.x))) {
+    d.fall = [d.x + d.vx * 0.25 + Math.sign(d.vx) * d.r, d.y + d.vy * 0.25 + Math.sign(d.vy) * d.r];
+    loss.edge += vol(d);
+    plip(d.r * 1.8, 0.06); buzz(60);
+    return;
+  }
+  // the rim everywhere else
+  if (d.x < d.r && !inGap('l', d.y)) { d.x = d.r; hit(d, 1, 0); }
+  if (d.x > W - d.r && !inGap('r', d.y)) { d.x = W - d.r; hit(d, -1, 0); }
+  if (d.y < d.r && !inGap('t', d.x)) { d.y = d.r; hit(d, 0, 1); }
+  if (d.y > H - d.r && !inGap('b', d.x)) { d.y = H - d.r; hit(d, 0, -1); }
+  // raised ridges: rounded rectangles, the same shape that is drawn (corner radius from wallRadius).
+  // A coloured gate is a ridge too, except for a drop of exactly its colour.
+  const solid = (level.gates || []).length ? (level.walls || []).concat(level.gates.filter(g => PIGMENT[g[4]] !== d.c)) : (level.walls || []);
+  for (const [wx, wy, ww, wh] of solid) {
+    const rr = wallRadius(ww, wh);
+    // nearest point on the rectangle shrunk by the corner radius; the wall is everything within rr of it
+    const cx = Math.max(wx + rr, Math.min(d.x, wx + ww - rr));
+    const cy = Math.max(wy + rr, Math.min(d.y, wy + wh - rr));
+    const dx = d.x - cx, dy = d.y - cy;
+    const d2 = dx * dx + dy * dy, reach = d.r + rr;
+    if (d2 >= reach * reach) continue;
+    let nx, ny;
+    if (d2 > 1e-9) {
+      const dist = Math.sqrt(d2); nx = dx / dist; ny = dy / dist;
+      d.x = cx + nx * reach; d.y = cy + ny * reach;
+    } else {
+      // centre inside the ridge: push out along the shallowest side
+      const opts = [[d.x - wx, -1, 0], [wx + ww - d.x, 1, 0], [d.y - wy, 0, -1], [wy + wh - d.y, 0, 1]].sort((a, b) => a[0] - b[0]);
+      [, nx, ny] = opts[0];
+      if (nx) d.x = (nx < 0 ? wx : wx + ww) + nx * d.r; else d.y = (ny < 0 ? wy : wy + wh) + ny * d.r;
+    }
+    hit(d, nx, ny);
+  }
+  // round bumps
+  for (const [rx, ry, rr] of (level.rocks || [])) {
+    const dx = d.x - rx, dy = d.y - ry, dist = Math.hypot(dx, dy), min = rr + d.r;
+    if (dist >= min) continue;
+    const nx = dist > 1e-6 ? dx / dist : 0, ny = dist > 1e-6 ? dy / dist : -1;
+    d.x = rx + nx * min; d.y = ry + ny * min;
+    hit(d, nx, ny);
+  }
+}
+
+// A honeyed drop does not fall into a hole: it hangs on to the rim and creeps round it, its outer edge on the
+// edge of the hole. Tilting straight at the hole makes it slide round the rim instead of balancing on it.
+// A gap in a ridge as wide as its hole lets honey creep round, while a clean drop cannot get by.
+function clingToRims(d, ax, ay) {
+  for (const [hx, hy, hr] of (level.drains || [])) {
+    if (d.r >= hr) continue;
+    const rr = hr - d.r, dx = d.x - hx, dy = d.y - hy, dist = Math.hypot(dx, dy);
+    if (dist >= rr) continue;
+    let nx, ny;
+    if (dist > 1e-6) { nx = dx / dist; ny = dy / dist; }
+    else { const g = Math.hypot(ax, ay); nx = g ? -ax / g : 0; ny = g ? -ay / g : -1; }   // dead centre: back up the tilt
+    d.x = hx + nx * rr; d.y = hy + ny * rr;
+    const vn = d.vx * nx + d.vy * ny;
+    if (vn < 0) { d.vx -= vn * nx; d.vy -= vn * ny; }
+    // tilt pushing straight in: creep round the rim (to the side the tilt leans to, else clockwise)
+    const tx = -ny, ty = nx, ft = ax * tx + ay * ty, fn = -(ax * nx + ay * ny);
+    if (fn > 0 && Math.abs(ft) < fn * 0.3) { const k = (ft < 0 ? -1 : 1) * fn * 0.3 * STEP; d.vx += tx * k; d.vy += ty * k; }
+  }
+}
+
+// Hills and hollows: the leaf's surface rises (hill) or sinks (hollow) as a smooth cosine bump of radius r,
+// height k (1 + cos(πd/r)) / 2 at distance d from its centre. A drop feels the slope as a push of up to k SLOPE
+// down the slope, steepest halfway out and nothing at the centre, so in a hollow a drop left alone settles
+// at the bottom and on a hill it rolls off. The same height field shades the leaf in renderBg.
+function slopeAt(x, y) {
+  let fx = 0, fy = 0;
+  for (const [list, sign] of [[level.hills, 1], [level.dips, -1]]) {
+    for (const [hx, hy, hr, k = 1] of (list || [])) {
+      const dx = x - hx, dy = y - hy, dist = Math.hypot(dx, dy);
+      if (dist >= hr || dist < 1e-6) continue;
+      const f = sign * k * SLOPE * Math.sin(Math.PI * dist / hr) / dist;   // outward on a hill, inward in a hollow
+      fx += dx * f; fy += dy * f;
+    }
+  }
+  return [fx, fy];
+}
+
+const inRect = (d, [x, y, w, h]) => d.x >= x && d.x <= x + w && d.y >= y && d.y <= y + h;
+
+// shrink a drop and book the lost volume under its cause
+function shrink(d, dr, cause) {
+  const v = vol(d);
+  d.r = Math.max(0, d.r - dr);
+  loss[cause] += v - vol(d);
+}
+
+function step(dt) {
+  const ax = tilt.x * GRAVITY, ay = tilt.y * GRAVITY;
+  const amag = Math.hypot(ax, ay);
+
+  for (const d of drops) {
+    if (d.fall) {
+      // swirl into the hole and drain away
+      const [hx, hy] = d.fall;
+      d.x += (hx - d.x) * Math.min(1, dt * 10);
+      d.y += (hy - d.y) * Math.min(1, dt * 10);
+      d.r = Math.max(0, d.r - dt * 9);
+      continue;
+    }
+    d.cool = Math.max(0, d.cool - dt);
+    d.splitCool = Math.max(0, d.splitCool - dt);
+
+    // tiny splash droplets evaporate, and sun spots dry out any drop sitting in them
+    if (d.r < EVAP_R) shrink(d, EVAP_RATE * dt, 'evap');
+    for (const [sx, sy, sr] of (level.suns || [])) {
+      if (Math.hypot(d.x - sx, d.y - sy) >= sr) continue;
+      shrink(d, SUN_RATE * dt, 'sun');
+      if (Math.random() < dt * 14) {
+        splashes.push({ steam: true, x: d.x + (Math.random() - 0.5) * d.r, y: d.y - d.r * 0.4, vx: (Math.random() - 0.5) * 4, vy: -8 - Math.random() * 6, r: 0.6 + Math.random() * 0.8, life: 0.7 + Math.random() * 0.4 });
+      }
+    }
+    if (d.r <= 0.35) continue;   // dried up; removed below
+
+    // dye pools add their pigment, rinse pools wash all colour off
+    for (const [px, py, pr, col] of (level.dyes || [])) {
+      if ((d.c | PIGMENT[col]) !== d.c && Math.hypot(d.x - px, d.y - py) < pr) { d.c |= PIGMENT[col]; colourSplash(d); }
+    }
+    for (const [px, py, pr] of (level.rinses || [])) {
+      if ((d.c || d.h) && Math.hypot(d.x - px, d.y - py) < pr) { d.c = 0; d.h = 0; colourSplash(d); }
+    }
+    // a honeycomb makes the drop sticky: slow, no bounce, no splitting, and it clings over holes
+    for (const [px, py, pr] of (level.honey || [])) {
+      if (!d.h && Math.hypot(d.x - px, d.y - py) < pr) { d.h = 1; colourSplash(d); }
+    }
+    const inMoss = (level.moss || []).some(m => inRect(d, m));
+
+    let fx = ax, fy = ay;
+    if (level.hills || level.dips) { const [sx, sy] = slopeAt(d.x, d.y); fx += sx; fy += sy; }
+    for (const [hx, hy, hr] of (level.drains || [])) {
+      if (d.r >= hr || d.h) continue;         // too big to fall through, or honeyed: clings and rolls over the hole
+      const dx = hx - d.x, dy = hy - d.y, dist = Math.hypot(dx, dy);
+      const reach = hr + d.r * 0.8;
+      if (dist < hr * 0.55) { d.fall = [hx, hy]; d.vx = d.vy = 0; loss.drain += vol(d); plip(d.r * 1.8, 0.08); buzz(60); break; }
+      if (dist < reach) { const pull = 320 * (1 - dist / reach); fx += dx / dist * pull; fy += dy / dist * pull; }
+    }
+    if (d.fall) continue;
+
+    const speed = Math.hypot(d.vx, d.vy);
+    const grip = STICK / d.r * (inMoss ? MOSS_GRIP : 1) * (d.h ? HONEY_GRIP : 1);
+    const pinned = speed < 1.2 && Math.hypot(fx, fy) < grip && amag < grip;
+    if (pinned) { d.vx = 0; d.vy = 0; }
+    else {
+      d.vx += fx * dt; d.vy += fy * dt;
+      // viscous drag is relatively stronger for small drops
+      const k = Math.exp(-(0.9 + 3 / d.r + (inMoss ? MOSS_DRAG : 0) + (d.h ? HONEY_DRAG : 0)) * dt);
+      d.vx *= k; d.vy *= k;
+      const sp = Math.hypot(d.vx, d.vy);
+      if (sp > MAX_SPEED) { d.vx *= MAX_SPEED / sp; d.vy *= MAX_SPEED / sp; }
+      d.x += d.vx * dt; d.y += d.vy * dt;
+      collideWalls(d);
+      if (d.h) clingToRims(d, ax, ay);
+      // a honeyed drop leaves a thin, fading smear behind it
+      if (d.h && !simMode && Math.random() < dt * 30) splashes.push({ trail: true, x: d.x, y: d.y, vx: 0, vy: 0, r: d.r * 0.3, life: 1.2 });
+    }
+
+    // shape: rolling drops elongate slightly along their path, then wobble back
+    const sp = Math.hypot(d.vx, d.vy);
+    const m = Math.min(sp / 450, 0.16), a2 = 2 * Math.atan2(d.vy, d.vx);
+    const tx = m * Math.cos(a2), ty = m * Math.sin(a2);
+    const w = ringFreq(d.r), c = 2 * 0.13 * w;
+    d.evx += (-w * w * (d.ex - tx) - c * d.evx) * dt;
+    d.evy += (-w * w * (d.ey - ty) - c * d.evy) * dt;
+    d.ex += d.evx * dt; d.ey += d.evy * dt;
+    const e = Math.hypot(d.ex, d.ey);
+    if (e > 0.42) { d.ex *= 0.42 / e; d.ey *= 0.42 / e; }
+  }
+  if (pending.length) { drops.push(...pending); pending = []; }
+
+  // merging: touching drops coalesce, volume and momentum preserved
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer: for (let i = 0; i < drops.length; i++) {
+      const a = drops[i]; if (a.fall) continue;
+      for (let j = i + 1; j < drops.length; j++) {
+        const b = drops[j]; if (b.fall || a.cool > 0 || b.cool > 0) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        if (Math.hypot(dx, dy) < a.r + b.r) {
+          const ma = vol(a), mb = vol(b), m = ma + mb;
+          a.x = (a.x * ma + b.x * mb) / m; a.y = (a.y * ma + b.y * mb) / m;
+          a.vx = (a.vx * ma + b.vx * mb) / m; a.vy = (a.vy * ma + b.vy * mb) / m;
+          a.r = Math.cbrt(m);
+          a.c |= b.c;   // pigments mix
+          a.h = a.h || b.h;   // and honey spreads
+          // the fresh drop starts stretched along the line that joined them and rings
+          const share = Math.min(ma, mb) / m;
+          const a2 = 2 * Math.atan2(dy, dx), amt = 0.12 + share * 0.5;
+          a.ex += Math.cos(a2) * amt; a.ey += Math.sin(a2) * amt;
+          a.evx = a.evx * ma / m + b.evx * mb / m; a.evy = a.evy * ma / m + b.evy * mb / m;
+          a.cool = 0; a.splitCool = 0.2;
+          drops.splice(j, 1);
+          collideWalls(a);
+          spawnSplash(a, share);
+          plip(a.r); buzz(12);
+          merged = true;
+          break outer;
+        }
+      }
+    }
+  }
+
+  for (const s of splashes) {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (s.steam) s.r += dt * 1.5; else { s.vx *= 0.9; s.vy *= 0.9; }
+  }
+  splashes = splashes.filter(s => s.life > 0);
+
+  for (const d of drops) if (!d.fall && d.r <= 0.35) loss.evap += vol(d);
+  drops = drops.filter(d => d.fall ? d.r > 0.15 : d.r > 0.35);
+
+  const alive = drops.filter(d => !d.fall);
+  remaining = alive.reduce((s, d) => s + vol(d), 0) / V0;
+
+  if (state === 'play') {
+    if (remaining < need() - 1e-6) {
+      state = 'failing';
+    } else {
+      const big = alive.filter(d => d.r >= EVAP_R);
+      const falling = drops.some(d => d.fall);
+      // a drop that just formed over a hole it is about to fall into has not won yet
+      const overHole = d => !d.h && (level.drains || []).some(([hx, hy, hr]) => d.r < hr && Math.hypot(d.x - hx, d.y - hy) < hr * 0.55);
+      if (big.length === 1 && !falling && !overHole(big[0])) {
+        const kept = vol(big[0]) / V0;   // splash droplets still on the leaf count as lost
+        if (kept >= need() - 1e-6) win(kept);
+      }
+    }
+  } else if (state === 'failing') {
+    failTimer += dt;
+    if (failTimer > 0.8) fail();
+  }
+}
+
+function spawnSplash(d, share) {
+  const n = 4 + Math.round(share * 10);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 14 + Math.random() * 22;
+    splashes.push({ x: d.x + Math.cos(a) * d.r * 0.9, y: d.y + Math.sin(a) * d.r * 0.9, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.25 + Math.random() * 0.45, life: 0.25 + Math.random() * 0.2, c: d.c });
+  }
+}
+
+// a drop changes colour in a dye or rinse pool: a small puff in its new colour
+function colourSplash(d) {
+  for (let i = 0; i < 7; i++) {
+    const a = Math.random() * Math.PI * 2, v = 8 + Math.random() * 14;
+    splashes.push({ x: d.x + Math.cos(a) * d.r, y: d.y + Math.sin(a) * d.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.4 + Math.random() * 0.5, life: 0.35 + Math.random() * 0.2, c: d.c, h: d.h });
+  }
+  plip(d.r * 0.8, 0.07);
+}
+
+// ---------- Rendering ----------
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth, h = window.innerHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const top = $('hud').getBoundingClientRect().bottom + 6;
+  const s = Math.min((w - 24) / W, (h - top - 18) / H);
+  view = { w, h, dpr, s, ox: (w - W * s) / 2, oy: top + Math.max(0, (h - top - 12 - H * s) / 2) };
+  renderBg();
+}
+
+function rng(seed) { let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+// Hills and hollows are shaded pixel by pixel: light and shade from the slope (light from the top left),
+// a hilltop a little brighter and the bottom of a hollow a little darker, and faint contour lines.
+// Shading alone is easy to read the wrong way round, so the two also differ in colour: a hill catches the sun
+// in pale yellow-green, a hollow is deep blue-green like the water that would gather there.
+function drawTerrain(c, px) {
+  const items = [...(level.hills || []).map(([x, y, r, k = 1]) => [x, y, r, k]), ...(level.dips || []).map(([x, y, r, k = 1]) => [x, y, r, -k])];
+  const tw = Math.ceil(W * px), th = Math.ceil(H * px);
+  const off = document.createElement('canvas');
+  off.width = tw; off.height = th;
+  const oc = off.getContext('2d');
+  const img = oc.createImageData(tw, th), data = img.data;
+  const LX = -0.45, LY = -0.6, LZ = 0.66;   // light direction (normalised)
+  const RELIEF = 0.9;                        // drawn steepness at the steepest point
+  for (const [hx, hy, hr] of items) {
+    const x0 = Math.max(0, Math.floor((hx - hr) * px)), x1 = Math.min(tw, Math.ceil((hx + hr) * px));
+    const y0 = Math.max(0, Math.floor((hy - hr) * px)), y1 = Math.min(th, Math.ceil((hy + hr) * px));
+    for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
+      const x = (i + 0.5) / px, y = (j + 0.5) / px;
+      // height and slope of the whole field here (overlapping hills and hollows add up)
+      let hgt = 0, gx = 0, gy = 0, inside = false;
+      for (const [qx, qy, qr, sign] of items) {
+        const dx = x - qx, dy = y - qy, dist = Math.hypot(dx, dy);
+        if (dist >= qr) continue;
+        inside = true;
+        hgt += sign * (1 + Math.cos(Math.PI * dist / qr)) / 2;   // sign carries the steepness too
+        if (dist > 1e-6) { const g = -sign * RELIEF * Math.sin(Math.PI * dist / qr) / dist; gx += dx * g; gy += dy * g; }
+      }
+      if (!inside) continue;
+      const k = (j * tw + i) * 4;
+      if (data[k + 3]) continue;   // already shaded by an overlapping one
+      const nl = Math.hypot(gx, gy, 1);
+      const lit = (-gx * LX - gy * LY + LZ) / nl - LZ;   // brighter or darker than flat leaf
+      let a = lit * 1.1 + hgt * 0.12;
+      const band = Math.abs(((hgt + 8) * 4) % 1 - 0.5);   // contour lines every quarter of the height
+      if (band > 0.47 && Math.hypot(gx, gy) > 0.08) a -= 0.06;
+      if (a > 0) { data[k] = 232; data[k + 1] = 252; data[k + 2] = 200; data[k + 3] = Math.min(255, a * 255); }
+      else { data[k] = 8; data[k + 1] = 34; data[k + 2] = 10; data[k + 3] = Math.min(255, -a * 255); }
+    }
+  }
+  oc.putImageData(img, 0, 0);
+  // colour first, under the light and shade
+  for (const [hx, hy, hr, k] of items) {
+    const g = c.createRadialGradient(hx, hy, 0, hx, hy, hr);
+    const rgb = k > 0 ? '236, 238, 140' : '6, 64, 70', a = k > 0 ? 0.3 : 0.42;
+    g.addColorStop(0, `rgba(${rgb}, ${a})`); g.addColorStop(0.55, `rgba(${rgb}, ${a * 0.55})`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
+  }
+  c.drawImage(off, 0, 0, tw / px, th / px);
+}
+
+function renderBg() {
+  const { w, h, dpr, s, ox, oy } = view;
+  bg.width = cv.width; bg.height = cv.height;
+  const c = bgx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // pond
+  const pg = c.createLinearGradient(0, 0, 0, h);
+  pg.addColorStop(0, '#0e2f31'); pg.addColorStop(1, '#081b1e');
+  c.fillStyle = pg; c.fillRect(0, 0, w, h);
+  const rnd = rng(levelIndex + 7);
+  c.strokeStyle = 'rgba(160, 220, 210, 0.05)'; c.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 70;
+    c.beginPath(); c.ellipse(x, y, r, r * 0.35, 0, 0, Math.PI * 2); c.stroke();
+  }
+
+  // leaf, in field units
+  c.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  c.save();
+  c.shadowColor = 'rgba(0, 0, 0, 0.45)'; c.shadowBlur = 18 * dpr; c.shadowOffsetY = 4 * dpr;
+  // the dark band around the leaf is its raised rim
+  roundRect(c, -2, -2, W + 4, H + 4, 9);
+  c.fillStyle = '#2f6a2e'; c.fill();
+  c.restore();
+  // cut the gaps out of the rim by painting the pond back over it
+  const pondF = c.createLinearGradient(0, -oy / s, 0, (h - oy) / s);
+  pondF.addColorStop(0, '#0e2f31'); pondF.addColorStop(1, '#081b1e');
+  c.fillStyle = pondF;
+  for (const g of gaps) {
+    if (g.side === 'l') c.fillRect(-3, g.a, 3.2, g.b - g.a);
+    else if (g.side === 'r') c.fillRect(W - 0.2, g.a, 3.2, g.b - g.a);
+    else if (g.side === 't') c.fillRect(g.a, -3, g.b - g.a, 3.2);
+    else c.fillRect(g.a, H - 0.2, g.b - g.a, 3.2);
+    if (g.corner && (g.side === 't' || g.side === 'b')) {
+      // the rounded corner of the rim itself
+      c.fillRect(g.corner[1] === 'l' ? -3 : W - 8, g.corner[0] === 't' ? -3 : H - 8, 11, 11);
+    }
+  }
+
+  c.save();
+  roundRect(c, 0, 0, W, H, 7.5); c.clip();
+  const lg = c.createRadialGradient(W * 0.45, H * 0.42, 4, W / 2, H / 2, H * 0.75);
+  lg.addColorStop(0, '#6aa652'); lg.addColorStop(0.55, '#4f8c41'); lg.addColorStop(1, '#2c5f2c');
+  c.fillStyle = lg; c.fillRect(0, 0, W, H);
+
+  // veins radiating from the stem point, with finer side veins
+  const vx = W * 0.5, vy = H * 0.5;
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2 + rnd() * 0.08;
+    const len = 130;
+    const ex = vx + Math.cos(a) * len, ey = vy + Math.sin(a) * len;
+    const bend = (rnd() - 0.5) * 18;
+    c.beginPath(); c.moveTo(vx, vy);
+    c.quadraticCurveTo(vx + Math.cos(a) * len * 0.5 - Math.sin(a) * bend, vy + Math.sin(a) * len * 0.5 + Math.cos(a) * bend, ex, ey);
+    c.strokeStyle = 'rgba(214, 245, 190, 0.14)'; c.lineWidth = 0.9; c.stroke();
+    c.strokeStyle = 'rgba(20, 60, 20, 0.18)'; c.lineWidth = 0.35;
+    c.save(); c.translate(0.6, 0.6); c.stroke(); c.restore();
+    for (let k = 1; k < 6; k++) {
+      const t = k / 6 * 0.9, bx = vx + Math.cos(a) * len * t * 0.7, by = vy + Math.sin(a) * len * t * 0.7;
+      const side = a + (k % 2 ? 0.9 : -0.9), sl = 6 + rnd() * 8;
+      c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + Math.cos(side) * sl, by + Math.sin(side) * sl);
+      c.strokeStyle = 'rgba(214, 245, 190, 0.06)'; c.lineWidth = 0.35; c.stroke();
+    }
+  }
+  c.beginPath(); c.arc(vx, vy, 2.2, 0, Math.PI * 2); c.fillStyle = 'rgba(214, 245, 190, 0.18)'; c.fill();
+
+  // waxy micro-texture of a lotus leaf
+  for (let i = 0; i < 1400; i++) {
+    c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(10,40,10,0.07)';
+    c.fillRect(rnd() * W, rnd() * H, 0.35, 0.35);
+  }
+
+  // hills and hollows: shaded from the same height field the physics uses, lit from the top left like the bumps
+  if (level.hills || level.dips) drawTerrain(c, dpr * s);
+
+  // rim gaps: the leaf curls down into shadow there
+  for (const g of gaps) {
+    const depth = 5, a = Math.max(0, g.a), b = Math.min(g.side === 'l' || g.side === 'r' ? H : W, g.b);
+    const [ex, ey, nx, ny] = { l: [0, 0, 1, 0], r: [W, 0, -1, 0], t: [0, 0, 0, 1], b: [0, H, 0, -1] }[g.side];
+    const sg = c.createLinearGradient(ex, ey, ex + nx * depth, ey + ny * depth);
+    sg.addColorStop(0, 'rgba(8, 28, 12, 0.65)'); sg.addColorStop(1, 'rgba(8, 28, 12, 0)');
+    c.fillStyle = sg;
+    if (nx) c.fillRect(nx > 0 ? 0 : W - depth, a, depth, b - a); else c.fillRect(a, ny > 0 ? 0 : H - depth, b - a, depth);
+  }
+
+  // holes
+  for (const [hx, hy, hr] of (level.drains || [])) {
+    c.beginPath();
+    const pts = 28;
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * Math.PI * 2;
+      const rr = hr * (0.92 + rnd() * 0.16);
+      const px = hx + Math.cos(a) * rr, py = hy + Math.sin(a) * rr;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.closePath();
+    c.save();
+    c.strokeStyle = 'rgba(150, 120, 50, 0.55)'; c.lineWidth = 1.4; c.stroke();
+    const hg = c.createRadialGradient(hx - hr * 0.2, hy - hr * 0.2, 0, hx, hy, hr);
+    hg.addColorStop(0, '#0f3438'); hg.addColorStop(1, '#05161a');
+    c.fillStyle = hg; c.fill();
+    c.clip();
+    c.strokeStyle = 'rgba(160, 220, 210, 0.12)'; c.lineWidth = 0.3;
+    c.beginPath(); c.ellipse(hx + hr * 0.15, hy + hr * 0.2, hr * 0.5, hr * 0.18, -0.3, 0, Math.PI * 2); c.stroke();
+    c.restore();
+  }
+
+  // moss: a soft, fuzzy patch of short strands
+  for (const [mx, my, mw, mh] of (level.moss || [])) {
+    c.save();
+    roundRect(c, mx, my, mw, mh, Math.min(3, mw / 2, mh / 2)); c.clip();
+    c.fillStyle = 'rgba(70, 64, 22, 0.42)'; c.fillRect(mx, my, mw, mh);
+    const n = Math.round(mw * mh * 1.6);
+    for (let i = 0; i < n; i++) {
+      const x = mx + rnd() * mw, y = my + rnd() * mh, a = rnd() * Math.PI * 2, l = 0.6 + rnd() * 1.1;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      c.strokeStyle = rnd() < 0.5 ? 'rgba(160, 170, 70, 0.55)' : 'rgba(40, 60, 18, 0.6)';
+      c.lineWidth = 0.28; c.stroke();
+    }
+    c.restore();
+  }
+
+  // sun spots bleach the leaf beneath them
+  for (const [sx, sy, sr] of (level.suns || [])) {
+    const sg = c.createRadialGradient(sx, sy, 0, sx, sy, sr * 1.15);
+    sg.addColorStop(0, 'rgba(232, 214, 110, 0.55)');
+    sg.addColorStop(0.75, 'rgba(210, 196, 90, 0.35)');
+    sg.addColorStop(1, 'rgba(210, 196, 90, 0)');
+    c.fillStyle = sg;
+    c.beginPath(); c.arc(sx, sy, sr * 1.15, 0, Math.PI * 2); c.fill();
+  }
+
+  // round bumps in the leaf
+  for (const [rx, ry, rr] of (level.rocks || [])) {
+    c.save();
+    c.shadowColor = 'rgba(10, 35, 10, 0.55)'; c.shadowBlur = 4 * dpr * s / 4; c.shadowOffsetX = 0.6 * dpr * s / 4; c.shadowOffsetY = 1 * dpr * s / 4;
+    const bgr = c.createRadialGradient(rx - rr * 0.35, ry - rr * 0.4, rr * 0.1, rx, ry, rr);
+    bgr.addColorStop(0, '#95c977'); bgr.addColorStop(0.6, '#4f8c40'); bgr.addColorStop(1, '#2b5b2a');
+    c.fillStyle = bgr;
+    c.beginPath(); c.arc(rx, ry, rr, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  // raised ridges
+  for (const [wx, wy, ww, wh] of (level.walls || [])) {
+    c.save();
+    c.shadowColor = 'rgba(10, 35, 10, 0.5)'; c.shadowBlur = 3 * dpr * s / 4; c.shadowOffsetY = 0.8 * dpr * s / 4;
+    roundRect(c, wx, wy, ww, wh, wallRadius(ww, wh));
+    const rg = c.createLinearGradient(wx, wy, wx + (ww < wh ? ww : 0), wy + (ww < wh ? 0 : wh));
+    rg.addColorStop(0, '#8cc26e'); rg.addColorStop(0.45, '#4b8a3c'); rg.addColorStop(1, '#2a5a29');
+    c.fillStyle = rg; c.fill();
+    c.restore();
+    roundRect(c, wx, wy, ww, wh, wallRadius(ww, wh));
+    c.strokeStyle = 'rgba(220, 250, 200, 0.18)'; c.lineWidth = 0.3; c.stroke();
+  }
+
+  // dye pools: a soft pool of pigment with its symbol
+  for (const [px, py, pr, col] of (level.dyes || [])) {
+    const rgb = COLOUR_RGB[PIGMENT[col]];
+    const pg = c.createRadialGradient(px - pr * 0.2, py - pr * 0.2, 0, px, py, pr);
+    pg.addColorStop(0, `rgba(${rgb}, 0.95)`); pg.addColorStop(0.7, `rgba(${rgb}, 0.7)`); pg.addColorStop(1, `rgba(${rgb}, 0.15)`);
+    c.fillStyle = pg;
+    c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = `rgba(${rgb}, 0.9)`; c.lineWidth = 0.35;
+    c.beginPath(); c.arc(px + pr * 0.1, py + pr * 0.05, pr * 0.62, 0.4, 4.2); c.stroke();
+    if (showSymbols) drawSymbols(c, PIGMENT[col], px, py, pr * 0.3, 'rgba(255, 255, 255, 0.9)');
+  }
+  // rinse pools: a pool of clear water
+  for (const [px, py, pr] of (level.rinses || [])) {
+    const rg2 = c.createRadialGradient(px, py, 0, px, py, pr);
+    rg2.addColorStop(0, 'rgba(225, 245, 255, 0.75)'); rg2.addColorStop(1, 'rgba(160, 215, 240, 0.25)');
+    c.fillStyle = rg2;
+    c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fill();
+  }
+  // honeycombs: a hexagonal comb of amber cells, glossy in the middle
+  const hex = (x, y, r) => { c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); };
+  for (const [px, py, pr] of (level.honey || [])) {
+    const hg2 = c.createRadialGradient(px - pr * 0.25, py - pr * 0.3, 0, px, py, pr);
+    hg2.addColorStop(0, `rgba(${HONEY_RGB}, 0.95)`); hg2.addColorStop(1, `rgba(${HONEY_RGB}, 0.75)`);
+    hex(px, py, pr); c.fillStyle = hg2; c.fill();
+    c.strokeStyle = 'rgba(120, 66, 10, 0.9)'; c.lineWidth = 0.45; c.stroke();
+    // seven cells: one in the middle, six around it
+    const cr = pr * 0.3, cd = cr * Math.sqrt(3) * 1.05;
+    c.strokeStyle = 'rgba(255, 214, 120, 0.75)'; c.lineWidth = 0.3;
+    hex(px, py, cr); c.stroke();
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; hex(px + cd * Math.cos(a), py + cd * Math.sin(a), cr); c.stroke(); }
+  }
+  // coloured gates: a tinted, see-through membrane carrying the symbols of its pigments
+  for (const [gx, gy, gw, gh, col] of (level.gates || [])) {
+    const rgb = COLOUR_RGB[PIGMENT[col]], rr = wallRadius(gw, gh);
+    roundRect(c, gx, gy, gw, gh, rr);
+    c.fillStyle = `rgba(${rgb}, 0.6)`; c.fill();
+    c.strokeStyle = `rgba(${rgb}, 1)`; c.lineWidth = 0.5; c.stroke();
+    const along = gw >= gh, len = along ? gw : gh, n = Math.max(1, Math.round(len / 16));
+    for (let i = 0; showSymbols && i < n; i++) {
+      const t = (i + 0.5) / n;
+      drawSymbols(c, PIGMENT[col], along ? gx + gw * t : gx + gw / 2, along ? gy + gh / 2 : gy + gh * t,
+        Math.min(gw, gh) * 0.28, 'rgba(255, 255, 255, 0.9)');
+    }
+  }
+  c.restore();
+}
+
+// screen-space shape transform for a drop's current deformation
+function shape(c, d, cx, cy) {
+  const e = Math.hypot(d.ex, d.ey);
+  const axis = Math.atan2(d.ey, d.ex) / 2, k = 1 + e;
+  c.translate(cx, cy);
+  c.rotate(axis); c.scale(k, 1 / k); c.rotate(-axis);
+}
+
+// light from the upper left: a soft shadow on the leaf, with the bright caustic the drop focuses into it
+function drawShadow(c, d) {
+  const { s, ox, oy } = view;
+  const R = d.r * s, cx = ox + d.x * s, cy = oy + d.y * s;
+  c.save();
+  shape(c, d, cx + R * 0.34, cy + R * 0.46);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 1.08);
+  g.addColorStop(0, 'rgba(6, 28, 8, 0.10)');
+  g.addColorStop(0.55, 'rgba(6, 28, 8, 0.40)');
+  g.addColorStop(0.85, 'rgba(6, 28, 8, 0.22)');
+  g.addColorStop(1, 'rgba(6, 28, 8, 0)');
+  c.fillStyle = g;
+  c.beginPath(); c.arc(0, 0, R * 1.08, 0, Math.PI * 2); c.fill();
+  const cg = c.createRadialGradient(-R * 0.06, -R * 0.08, 0, -R * 0.06, -R * 0.08, R * 0.5);
+  cg.addColorStop(0, 'rgba(255, 252, 215, 0.55)');
+  cg.addColorStop(1, 'rgba(255, 252, 215, 0)');
+  c.fillStyle = cg;
+  c.beginPath(); c.arc(-R * 0.06, -R * 0.08, R * 0.5, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
+function drawDrop(c, d) {
+  const { s, ox, oy, dpr } = view;
+  const R = d.r * s, cx = ox + d.x * s, cy = oy + d.y * s;
+  if (R < 0.3) return;
+  c.save();
+  shape(c, d, cx, cy);
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2);
+  c.save(); c.clip();
+
+  // refraction: a water bead is a ball lens, so it shows the leaf behind it shrunk and upside down
+  const src = R * 1.7;
+  let sw = src * 2 * dpr, sx = (cx - src) * dpr, sy = (cy - src) * dpr;
+  sx = Math.max(0, Math.min(bg.width - sw, sx)); sy = Math.max(0, Math.min(bg.height - sw, sy));
+  c.save(); c.scale(-1, -1);
+  if (sw > 1 && sw <= bg.width && sw <= bg.height) c.drawImage(bg, sx, sy, sw, sw, -R, -R, R * 2, R * 2);
+  c.restore();
+
+  c.fillStyle = 'rgba(215, 240, 255, 0.10)'; c.fillRect(-R, -R, R * 2, R * 2);
+  // dyed water: the pigment tints the whole bead, the leaf still shows through
+  if (d.c) { c.fillStyle = `rgba(${COLOUR_RGB[d.c]}, 0.5)`; c.fillRect(-R, -R, R * 2, R * 2); }
+  // honey: a deep amber, darker towards the rim like a bead of syrup
+  if (d.h) {
+    const hg = c.createRadialGradient(-R * 0.2, -R * 0.25, 0, 0, 0, R);
+    hg.addColorStop(0, `rgba(${HONEY_RGB}, 0.35)`); hg.addColorStop(1, 'rgba(120, 62, 8, 0.75)');
+    c.fillStyle = hg; c.fillRect(-R, -R, R * 2, R * 2);
+  }
+  // transmitted light pooling on the side away from the sun
+  const tg = c.createRadialGradient(R * 0.32, R * 0.4, 0, R * 0.32, R * 0.4, R * 0.75);
+  tg.addColorStop(0, 'rgba(240, 255, 225, 0.38)'); tg.addColorStop(1, 'rgba(240, 255, 225, 0)');
+  c.fillStyle = tg; c.fillRect(-R, -R, R * 2, R * 2);
+  // dark rim from total internal reflection: what makes it read as a sphere
+  const rg = c.createRadialGradient(0, 0, R * 0.45, 0, 0, R);
+  rg.addColorStop(0, 'rgba(8, 35, 22, 0)');
+  rg.addColorStop(0.78, 'rgba(8, 35, 22, 0.22)');
+  rg.addColorStop(1, 'rgba(8, 35, 22, 0.72)');
+  c.fillStyle = rg; c.fillRect(-R, -R, R * 2, R * 2);
+  // reflection of the sky along the upper-left rim
+  c.beginPath(); c.arc(0, 0, R * 0.9, Math.PI * 1.02, Math.PI * 1.62);
+  c.strokeStyle = 'rgba(220, 245, 255, 0.32)'; c.lineWidth = R * 0.12; c.lineCap = 'round'; c.stroke();
+  c.restore();
+
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2);
+  if (d.h) { c.strokeStyle = 'rgba(232, 160, 40, 0.95)'; c.lineWidth = Math.max(1.2, R * 0.09); }   // a thick golden rim
+  else { c.strokeStyle = 'rgba(8, 35, 22, 0.5)'; c.lineWidth = Math.max(0.6, R * 0.035); }
+  c.stroke();
+
+  // specular highlight of the sun
+  const hx = -R * 0.38, hy = -R * 0.42;
+  const hg = c.createRadialGradient(hx, hy, 0, hx, hy, R * 0.32);
+  hg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  hg.addColorStop(0.35, 'rgba(255, 255, 255, 0.55)');
+  hg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  c.fillStyle = hg;
+  c.beginPath(); c.ellipse(hx, hy, R * 0.32, R * 0.22, -0.65, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(hx + R * 0.02, hy + R * 0.01, Math.max(0.6, R * 0.07), 0, Math.PI * 2);
+  c.fillStyle = '#fff'; c.fill();
+  // the pigment symbols, so colours read without telling them apart by hue
+  if (showSymbols && d.c && R > 9) drawSymbols(c, d.c, 0, R * 0.2, R * 0.2, 'rgba(255, 255, 255, 0.75)');
+  c.restore();
+}
+
+// Pigment symbols: red ▲, yellow ●, blue ■. A mixed colour shows the symbols of its pigments side by side,
+// e.g. green = ● ■, which also tells how to make it.
+function drawSymbols(c, mask, cx, cy, size, fill) {
+  const marks = [1, 2, 4].filter(b => mask & b);
+  const gap = size * 2.4, x0 = cx - (marks.length - 1) * gap / 2;
+  c.fillStyle = fill;
+  marks.forEach((b, i) => {
+    const x = x0 + i * gap;
+    c.beginPath();
+    if (b === 1) { c.moveTo(x, cy - size); c.lineTo(x + size * 1.05, cy + size * 0.8); c.lineTo(x - size * 1.05, cy + size * 0.8); c.closePath(); }
+    else if (b === 2) c.arc(x, cy, size * 0.9, 0, Math.PI * 2);
+    else c.rect(x - size * 0.82, cy - size * 0.82, size * 1.64, size * 1.64);
+    c.fill();
+  });
+}
+
+function drawBubble() {
+  const c = bctx, s = bubbleCv.width, m = s / 2;
+  c.clearRect(0, 0, s, s);
+  c.beginPath(); c.arc(m, m, m - 3, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(200, 235, 120, 0.22)'; c.fill();
+  c.strokeStyle = 'rgba(230, 245, 220, 0.45)'; c.lineWidth = 2; c.stroke();
+  c.beginPath(); c.arc(m, m, m * 0.36, 0, Math.PI * 2);
+  c.strokeStyle = 'rgba(230, 245, 220, 0.35)'; c.lineWidth = 1.5; c.stroke();
+  // a spirit-level bubble floats uphill, opposite to where the drops roll
+  const bx = m - tilt.x * (m - 14), by = m - tilt.y * (m - 14);
+  c.beginPath(); c.arc(bx, by, 10, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(250, 255, 240, 0.9)'; c.fill();
+}
+
+function draw(t) {
+  const { dpr, s, ox, oy } = view;
+  if (!bg.width || !bg.height) { if (window.innerWidth && window.innerHeight) resize(); return; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // the sticky smear honeyed drops leave on the leaf, under the drops
+  for (const p of splashes) {
+    if (!p.trail) continue;
+    ctx.globalAlpha = Math.max(0, p.life / 1.2) * 0.35;
+    ctx.beginPath(); ctx.arc(ox + p.x * s, oy + p.y * s, Math.max(0.8, p.r * s), 0, Math.PI * 2);
+    ctx.fillStyle = `rgb(${HONEY_RGB})`; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const d of drops) {
+    ctx.globalAlpha = d.fall ? Math.min(1, d.r / 2) : d.r < EVAP_R ? Math.min(1, d.r / EVAP_R + 0.2) : 1;
+    drawShadow(ctx, d);
+  }
+  for (const d of drops) {
+    ctx.globalAlpha = d.fall ? Math.min(1, d.r / 2) : d.r < EVAP_R ? Math.min(1, d.r / EVAP_R + 0.2) : 1;
+    drawDrop(ctx, d);
+  }
+  // sunlight falling on the leaf, gently shimmering with heat
+  if (level.suns) {
+    ctx.globalCompositeOperation = 'screen';
+    level.suns.forEach(([sx, sy, sr], i) => {
+      const px = ox + sx * s, py = oy + sy * s, pr = sr * s * (1.12 + 0.04 * Math.sin(t * 3 + i * 1.7));
+      const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
+      g.addColorStop(0, 'rgba(255, 236, 160, 0.42)');
+      g.addColorStop(0.7, 'rgba(255, 220, 120, 0.22)');
+      g.addColorStop(1, 'rgba(255, 220, 120, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  for (const p of splashes) {
+    if (p.trail) continue;
+    const px = ox + p.x * s, py = oy + p.y * s, pr = Math.max(0.8, p.r * s);
+    if (p.steam) {
+      ctx.globalAlpha = Math.max(0, Math.min(0.35, p.life * 0.4));
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(245, 250, 255, 1)'; ctx.fill();
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.5));
+    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fillStyle = p.h ? `rgba(${HONEY_RGB}, 0.8)` : p.c ? `rgba(${COLOUR_RGB[p.c]}, 0.75)` : 'rgba(200, 235, 245, 0.55)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(px - pr * 0.35, py - pr * 0.35, pr * 0.35, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (pointer.active && (state === 'play' || state === 'failing')) {
+    const cx = ox + W * s / 2, cy = oy + H * s / 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(pointer.sx, pointer.sy);
+    ctx.strokeStyle = 'rgba(244, 201, 93, 0.35)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(pointer.sx, pointer.sy, 18, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(244, 201, 93, 0.55)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  drawBubble();
+}
+
+// ---------- Loop ----------
+let last = performance.now(), acc = 0, hudTick = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  if (simMode) { draw(now / 1000); requestAnimationFrame(frame); return; }
+  const target = readTilt();
+  tilt.x += (target.x - tilt.x) * Math.min(1, dt * 14);
+  tilt.y += (target.y - tilt.y) * Math.min(1, dt * 14);
+  if (state === 'play' || state === 'failing' || state === 'won') {
+    acc += dt;
+    while (acc >= STEP) { step(STEP); acc -= STEP; }
+    if (state === 'play') time += dt;
+    hudTick += dt;
+    if (hudTick > 0.1) { hudTick = 0; updateHud(); }
+  } else {
+    acc = 0;
+  }
+  draw(now / 1000);
+  requestAnimationFrame(frame);
+}
+
+// ---------- Test hook (only when a test page sets window.PISARA_TEST) ----------
+if (window.PISARA_TEST) {
+  window.pisaraSim = {
+    count: LEVELS.length,
+    load(i) {
+      simMode = true;
+      levelIndex = i; level = LEVELS[i]; physSeed = 1000 + i;
+      loadDrops();
+      splashes = []; pending = [];
+      time = 0; failTimer = 0;
+      loss = { drain: 0, evap: 0, sun: 0, edge: 0 };
+      state = 'play';
+      $('menu').hidden = true; $('result').hidden = true;
+      setHudLevel(); renderBg();
+      return { level, gaps };
+    },
+    snap: () => JSON.stringify({ drops, loss, state, time, failTimer, remaining, physSeed }),
+    restore(s) {
+      const o = JSON.parse(s);
+      drops = o.drops; loss = o.loss; state = o.state; time = o.time; failTimer = o.failTimer; remaining = o.remaining; physSeed = o.physSeed;
+      pending = []; splashes = [];
+    },
+    // hold a tilt for some seconds of game time
+    run(tx, ty, secs) {
+      tilt = { x: tx, y: ty };
+      const n = Math.round(secs / STEP);
+      for (let i = 0; i < n && (state === 'play' || state === 'failing'); i++) {
+        step(STEP);
+        if (state === 'play') time += STEP;
+      }
+      return state;
+    },
+    info: () => ({
+      state, time, remaining, need: need(), loss: Object.assign({}, loss),
+      drops: drops.filter(d => !d.fall && d.r >= EVAP_R).map(d => [d.x, d.y, d.r, d.c, d.h]),
+    }),
+    show() { updateHud(); },
+    // show the game's own result screen for a cleared level (used by the screenshot tool)
+    showResult() {
+      const big = drops.filter(d => !d.fall && d.r >= EVAP_R);
+      simMode = false;
+      win(vol(big[0]) / V0);
+      simMode = true;
+    },
+  };
+}
+
+// ---------- Boot ----------
+function start(data) {
+  data = data || {};
+  levelIndex = Math.max(0, Math.min(LEVELS.length - 1, data.level != null ? data.level : progress.unlocked - 1));
+  level = LEVELS[levelIndex];
+  loadDrops();
+  applyLang();
+  setHudLevel();
+  updateHud();
+  updateSkip();
+  buildGrid();
+  resize();
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(frame);
+  initShop();
+  if (AD) AD.ready({ startLevel, levelName, worldName });
+}
+
+if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+  window.claude.hot.snapshot(() => ({ level: levelIndex }));
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+})();
+</script>
+
+</body>
+</html>

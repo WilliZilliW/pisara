@@ -624,11 +624,15 @@ const COLOUR_RGB = { 1: '226, 72, 62', 2: '242, 200, 56', 4: '58, 123, 224', 3: 
 // ---------- Language ----------
 // Finnish on Finnish-language devices, English elsewhere; the FI/EN switch in the menu overrides and is remembered.
 const IN_APP = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// A playable ad (tools/mainos.mjs) sets window.PISARA_MAINOS before this script: touch only, nothing saved,
+// and the ad shows its own screens when a level is cleared or lost.
+const AD = window.PISARA_MAINOS || null;
 const LANG_KEY = 'pisara-kieli';
 // colour symbols (▲ ● ■) for the Vesivärit levels: off by default, switched on from the menu and remembered
 const SYMBOLS_KEY = 'pisara-symbolit';
 let showSymbols = (() => { try { return localStorage.getItem(SYMBOLS_KEY) !== '0'; } catch (e) { return true; } })();   // on unless turned off
 let lang = (() => {
+  if (AD) return AD.lang;
   try { const s = localStorage.getItem(LANG_KEY); if (s === 'fi' || s === 'en') return s; } catch (e) {}
   return /^fi\b/i.test(navigator.language || '') ? 'fi' : 'en';
 })();
@@ -810,7 +814,7 @@ function screenAngle() {
 }
 
 window.addEventListener('deviceorientation', e => {
-  if (e.beta == null || e.gamma == null) return;
+  if (AD || e.beta == null || e.gamma == null) return;
   if (!sensor.ok) { sensor.ok = true; sensor.cal = { b: e.beta, g: e.gamma }; hideToast(); updateTiltToggle(); }
   sensor.raw = { b: e.beta, g: e.gamma };
   const db = (e.beta - sensor.cal.b) * Math.PI / 180;
@@ -1129,6 +1133,7 @@ function win(kept) {
     [time <= level.par, T().goalTime(fmt(level.par))],
   ];
   const n = goals.filter(g => g[0]).length;
+  if (AD) { chord(true); buzz([20, 40, 30]); AD.won(levelIndex, n); return; }
   const prevBest = progress.best[key];
   const isBest = prevBest == null || time < prevBest;
   if (isBest) progress.best[key] = time;
@@ -1162,6 +1167,7 @@ function fail() {
   state = 'failed';
   screenAwake(false);
   chord(false); buzz(120);
+  if (AD) { AD.failed(levelIndex); return; }
   $('res-eyebrow').textContent = T().level(levelIndex + 1) + ' · ' + levelName(levelIndex);
   $('res-title').textContent = T().tooMuchLost;
   const cause = Object.keys(loss).reduce((a, b) => loss[b] > loss[a] ? b : a);
@@ -2185,6 +2191,7 @@ function start(data) {
   window.addEventListener('resize', resize);
   requestAnimationFrame(frame);
   initShop();
+  if (AD) AD.ready({ startLevel, levelName, worldName });
 }
 
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
