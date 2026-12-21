@@ -29,12 +29,17 @@ maittain asennuksen hintaa ja ostoja ja siirrä budjettia parhaiten toimivaan ka
 Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
   pisara-fi-9x16.mp4, pisara-fi-16x9.mp4, pisara-fi-1x1.mp4
   pisara-en-9x16.mp4, pisara-en-16x9.mp4, pisara-en-1x1.mp4
-Kuvat: kuva-1200x628.jpg ja kuva-1080x1080.jpg (värit ja hunaja) sekä kuvat/-kansion 20 kuvaa: viisi aihetta
-  (reiat, helle, kohoumat, sammal, varit), kustakin vaaka 1200x628, neliö 1200x1200, pysty 1200x1500
-  ja korkea pysty 1080x1920 (9:16, "tall portrait", mm. YouTube Shorts; aihe on keskellä, koska Shortsin
-  tekstit ja napit peittävät alareunan ja oikean reunan).
-  Kuvissa ei ole tekstiä, joten ne käyvät kaikkiin mainospaikkoihin. Mainosryhmään mahtuu 20 kuvaa,
-  joten kuvat/-kansion 20 kuvaa täyttävät sen; vanhat kuva-1200x628 ja kuva-1080x1080 jäävät silloin pois.
+Kuvat (uusi sarja): kuvat-v2/fi Suomi-kampanjaan ja kuvat-v2/en Pohjois-Eurooppaan, kumpaankin 20 kuvaa,
+  jotka täyttävät mainosryhmän. Viisi aihetta, kustakin vaaka 1200x628, neliö 1200x1200, pysty 1200x1500 ja
+  korkea pysty 1080x1920 (9:16, "tall portrait", mm. YouTube Shorts):
+    kallistus  - puhelin kallistuu, pisarat vierivät jälkineen alas (pelin yläpalkki kielen mukaan)
+    kosketus   - kosketus ohjaa: pelin oma kosketusmerkki ruudulla, väripisarat vierivät sitä kohti
+    lehti-reiat, lehti-hunaja, lehti-varit - lotuksenlehti kallistettuna, pisarat vierivät (ei tekstiä)
+  Kaikissa on Pisara-logo ja tumma lampitausta, jota vasten vihreä lehti erottuu. Ei "Lataa"-tekstiä eikä
+  nappeja (Googlen ohje). Kuvat tehdään pelin omalla piirrolla komennolla sh tools/mainoskuvat/tee.sh
+  (tarvitsee www/-kansion: sh tools/sovellus.sh). Aiheet ovat tiedostossa tools/mainoskuvat/kohtaukset.json.
+  Vanhat kuvat (kuvat/ ja kuva-*.jpg) jäävät varalle. Noin kahden viikon jälkeen Ads arvioi jokaisen kuvan
+  (Heikko/Hyvä/Paras): vaihda heikot pikkuhiljaa uusiin ja tee lisää parhaiden kaltaisia.
 HTML5 (pelattava mainos): html5/pisara-pelattava-fi.zip Suomi-kampanjaan ja html5/pisara-pelattava-en.zip
   Pohjois-Eurooppaan. Pelaaja pelaa kaksi oikeaa tasoa (Neljä kulmaa ja Reikä lehdessä) kuten pelissä:
   kallistamalla, tai koskettamalla jos mainos ei saa kallistustietoa. Toisen tason jälkeen tulee
