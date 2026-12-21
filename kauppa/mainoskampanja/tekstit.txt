@@ -29,7 +29,9 @@ maittain asennuksen hintaa ja ostoja ja siirrä budjettia parhaiten toimivaan ka
 Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
   pisara-fi-9x16.mp4, pisara-fi-16x9.mp4, pisara-fi-1x1.mp4
   pisara-en-9x16.mp4, pisara-en-16x9.mp4, pisara-en-1x1.mp4
-Kuvat: kauppa/mainossisalto/paakuva-1920x1080.jpg ja neliokuva-1080x1080.jpg käyvät myös tähän.
+Kuvat: kuva-1200x628.jpg ja kuva-1080x1080.jpg (värit ja hunaja) sekä kuvat/-kansion 15 kuvaa: viisi aihetta
+  (reiat, helle, kohoumat, sammal, varit), kustakin vaaka 1200x628, neliö 1200x1200 ja pysty 1200x1500.
+  Kuvissa ei ole tekstiä, joten ne käyvät kaikkiin mainospaikkoihin. Mainosryhmään mahtuu 20 kuvaa.
 HTML5 (pelattava mainos): html5/pisara-pelattava-fi.zip Suomi-kampanjaan ja html5/pisara-pelattava-en.zip
   Pohjois-Eurooppaan. Pelaaja pelaa kaksi oikeaa tasoa (Neljä kulmaa ja Reikä lehdessä) kuten pelissä:
   kallistamalla, tai koskettamalla jos mainos ei saa kallistustietoa. Toisen tason jälkeen tulee
