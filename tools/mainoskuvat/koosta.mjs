@@ -1,15 +1,18 @@
-// composes the ad images: game screens and leaf close-ups on the pond, a phone in hand, the Pisara logo
+// composes the ad images in a calm style: a phone or the leaf alone on the dark pond, soft light, the Pisara logo
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import { readFileSync, writeFileSync } from 'node:fs';
 const dir = process.argv[2], out = process.argv[3], only = process.argv[4];   // dir holds the screens and leaves ruutu.mjs made
 const ICON = new URL('../../kauppa/play-kuvake-512.png', import.meta.url).href;
 const FORMATS = { vaaka: [1200, 628], nelio: [1200, 1200], pysty: [1200, 1500], korkea: [1080, 1920] };
 
-function ripples(w, h, seed) {
-  let x = seed; const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
-  let s = '';
-  for (let i = 0; i < 16; i++) { const cx = r() * w, cy = r() * h, rr = (40 + r() * 140) * w / 1200; s += `<ellipse cx="${cx}" cy="${cy}" rx="${rr}" ry="${rr * 0.35}" fill="none" stroke="rgba(160,220,210,0.06)" stroke-width="${2 * w / 1200}"/>`; }
-  return `<svg class="full" viewBox="0 0 ${w} ${h}">${s}</svg>`;
+// a soft warm light from the upper left (where the drops' highlights face) and two quiet sets of rings on the pond
+function calm(w, h) {
+  const u = w / 1080, rings = (cx, cy, n, r0, a0) => Array.from({ length: n }, (_, i) => {
+    const r = r0 * (1 + i * 0.9), a = a0 * (1 - i / (n + 0.5));
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.34}" fill="none" stroke="rgba(190,232,222,${a})" stroke-width="${2.2 * u}"/>`;
+  }).join('');
+  return `<div class="full" style="background:radial-gradient(75% 45% at 16% 6%, rgba(255,226,160,0.15), rgba(255,226,160,0) 70%)"></div>
+    <svg class="full" viewBox="0 0 ${w} ${h}">${rings(w * 0.2, h * 0.86, 4, 65 * u, 0.13)}${rings(w * 0.86, h * 0.22, 3, 38 * u, 0.09)}</svg>`;
 }
 function logo(x, y, icon, text, stacked) {
   return `<div class="logo${stacked ? ' stack' : ''}" style="left:${x}px;top:${y}px;--i:${icon}px;--t:${text}px"><img src="${ICON}"><b>Pis<i>a</i>ra</b></div>`;
@@ -43,42 +46,41 @@ const CSS = `
 * { margin: 0; box-sizing: border-box; }
 body { width: var(--w); height: var(--h); overflow: hidden; position: relative; background: radial-gradient(120% 90% at 50% 40%, #12393a 0%, #0b2427 55%, #061719 100%); font-family: Fredoka, sans-serif; }
 .full { position: absolute; inset: 0; width: 100%; height: 100%; }
-.logo { position: absolute; display: flex; align-items: center; gap: calc(var(--i) * 0.2); z-index: 5; }
+.logo { position: absolute; display: flex; align-items: center; gap: calc(var(--i) * 0.2); z-index: 5; padding: calc(var(--i) * 0.14) calc(var(--i) * 0.3) calc(var(--i) * 0.14) calc(var(--i) * 0.14); margin: calc(var(--i) * -0.14); border-radius: calc(var(--i) * 0.34); background: rgba(8, 30, 32, 0.72); box-shadow: 0 6px 24px rgba(0,0,0,0.3); }
 .logo img { width: var(--i); height: var(--i); border-radius: 23%; box-shadow: 0 4px 18px rgba(0,0,0,0.45); }
 .logo b { font-weight: 600; font-size: var(--t); color: #eef6e8; line-height: 1; letter-spacing: 0.01em; text-shadow: 0 3px 14px rgba(0,0,0,0.45); }
 .logo b i { font-style: normal; color: #9fd8f0; }
 .logo.stack { flex-direction: column; }
 .phone { position: absolute; transform-origin: 50% 50%; }
-.leaf { position: absolute; background-repeat: no-repeat; }
-.vign { position: absolute; inset: 0; pointer-events: none; }
 .l3 { position: absolute; filter: drop-shadow(0 46px 40px rgba(0,0,0,0.6)); }
 .l3 img { width: 100%; height: 100%; display: block; transform-origin: 50% 50%; }
 `;
 const LOGO = { korkea: [80, 100, 120, 100], pysty: [72, 66, 108, 90], nelio: [80, 70, 104, 86], vaaka: [70, 56, 96, 80] };
 const lg = fmt => logo(...LOGO[fmt]);
 const lgSide = fmt => fmt === 'vaaka' ? logo(96, 254, 120, 104) : lg(fmt);
-const PH = {
-  kallistus: { korkea: [540, 1060, 600, -10], pysty: [600, 880, 490, -10], nelio: [640, 690, 430, -10], vaaka: [900, 420, 300, -10] },
-  kosketus: { korkea: [520, 1040, 620, 6], pysty: [580, 860, 500, 6], nelio: [620, 680, 440, 6], vaaka: [880, 400, 300, 6] },
-};
-// the leaf on its own, tilted in 3D like a tray on the pond
-function leaf3d({ cx, cy, w, rx, rz, img, p = 2600 }) {
-  const h = w * 4142 / 2630;
-  return `<div class="l3" style="left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px;perspective:${p}px">
-    <img src="${img}" style="transform:rotateX(${rx}deg) rotateZ(${rz}deg)"></div>`;
+// phones lean only a little: [centre x, centre y, width, lean]
+const PH = { korkea: [540, 1030, 600], pysty: [600, 860, 490], nelio: [640, 680, 430], vaaka: [900, 410, 300] };
+// the leaf on its own, gently tilted in 3D like a tray on the pond, close up: the scene's focus point (field units)
+// lands at (px, py) in the picture and the tilt turns round it
+function leaf3d({ px, py, w, rx, rz, img, focus }) {
+  const h = w * 164.4 / 104.4, ux = (focus[0] + 2.2) / 104.4, uy = (focus[1] + 2.2) / 164.4;   // the cut-out leaf with its rim
+  const o = `${ux * 100}% ${uy * 100}%`;
+  return `<div class="l3" style="left:${px - ux * w}px;top:${py - uy * h}px;width:${w}px;height:${h}px;perspective:2600px;perspective-origin:${o}">
+    <img src="${img}" style="transform-origin:${o};transform:rotateX(${rx}deg) rotateZ(${rz}deg)"></div>`;
 }
 const L3 = {
-  korkea: [540, 1090, 820, 30, -8], pysty: [600, 860, 700, 30, -8], nelio: [640, 680, 540, 32, -8], vaaka: [730, 380, 470, 48, -82],
+  korkea: [540, 1080, 1700, 22, -5], pysty: [600, 880, 1600, 22, -5], nelio: [620, 700, 1400, 24, -5], vaaka: [760, 400, 1300, 40, -84],
 };
+const scene = name => JSON.parse(readFileSync(`${dir}/${name}.json`, 'utf8'));
 const PAGES = {};
-for (const t of ['reiat', 'hunaja', 'varit'])
+for (const t of ['aurinko', 'sammal', 'hunaja'])
   PAGES[`lehti-${t}`] = Object.fromEntries(Object.entries(L3).map(([f, [cx, cy, w, rx, rz]]) =>
-    [f, () => lg(f) + leaf3d({ cx, cy, w, rx, rz, img: `lehti-${t}-leikattu.png` })]));
+    [f, () => lg(f) + leaf3d({ px: cx, py: cy, w, rx, rz, img: `lehti-${t}-leikattu.png`, focus: scene(`lehti-${t}`).focus })]));
 for (const lang of ['fi', 'en']) {
-  PAGES[`kallistus-${lang}`] = Object.fromEntries(Object.entries(PH.kallistus).map(([f, [cx, cy, w, angle]]) =>
-    [f, () => lgSide(f) + phone({ cx, cy, w, angle, screen: `kallistus-${lang}.png`, rx: 10, ry: -16 })]));
-  PAGES[`kosketus-${lang}`] = Object.fromEntries(Object.entries(PH.kosketus).map(([f, [cx, cy, w, angle]]) =>
-    [f, () => lgSide(f) + phone({ cx, cy, w, angle, screen: `kosketus-${lang}.png`, tap: [320.4, 703.6], rx: 8, ry: 14 })]));
+  PAGES[`kallistus-${lang}`] = Object.fromEntries(Object.entries(PH).map(([f, [cx, cy, w]]) =>
+    [f, () => lgSide(f) + phone({ cx, cy, w, angle: -4, rx: 4, ry: -6, screen: `kallistus-${lang}.png` })]));
+  PAGES[`kosketus-${lang}`] = Object.fromEntries(Object.entries(PH).map(([f, [cx, cy, w]]) =>
+    [f, () => lgSide(f) + phone({ cx, cy, w, angle: 4, rx: 4, ry: 6, screen: `kosketus-${lang}.png`, tap: scene(`kosketus-${lang}`).tap })]));
 }
 const b = await chromium.launch();
 for (const [name, pages] of Object.entries(PAGES)) {
@@ -86,7 +88,7 @@ for (const [name, pages] of Object.entries(PAGES)) {
     if (only && !only.split(',').some(o => `${name}-${fmt}`.startsWith(o))) continue;
     const [w, h] = FORMATS[fmt];
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&display=block"><style>${CSS}</style></head>
-      <body style="--w:${w}px;--h:${h}px">${ripples(w, h, name.length * 97 + w)}${fn(w, h)}</body></html>`;
+      <body style="--w:${w}px;--h:${h}px">${calm(w, h)}${fn(w, h)}</body></html>`;
     writeFileSync(`${dir}/_sivu.html`, html);
     const pg = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     await pg.goto(`file://${dir}/_sivu.html`); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(300);

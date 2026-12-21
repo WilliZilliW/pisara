@@ -13,7 +13,9 @@ import sys, os, glob
 from PIL import Image
 src, dst = sys.argv[1], sys.argv[2]
 SIZE = {'korkea': '1080x1920', 'pysty': '1200x1500', 'nelio': '1200x1200', 'vaaka': '1200x628'}
-for lang in ['fi', 'en']: os.makedirs(f'{dst}/{lang}', exist_ok=True)
+for lang in ['fi', 'en']:
+    os.makedirs(f'{dst}/{lang}', exist_ok=True)
+    for old in glob.glob(f'{dst}/{lang}/*.jpg'): os.remove(old)   # the set is made whole each time
 for f in sorted(glob.glob(f'{src}/*.png')):
     name, fmt = os.path.basename(f)[:-4].rsplit('-', 1)
     im = Image.open(f).convert('RGB')
