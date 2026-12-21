@@ -6,6 +6,13 @@
   "level": 5,
   "quarters": 4
  },
+ "kallistus-en": {
+  "view": "phone",
+  "hud": true,
+  "lang": "en",
+  "level": 5,
+  "quarters": 4
+ },
  "kosketus-fi": {
   "view": "phone",
   "hud": true,
@@ -14,13 +21,6 @@
   "quarters": 6,
   "touch": true,
   "trailA": 0.4
- },
- "kallistus-en": {
-  "view": "phone",
-  "hud": true,
-  "lang": "en",
-  "level": 5,
-  "quarters": 4
  },
  "kosketus-en": {
   "view": "phone",
@@ -31,29 +31,48 @@
   "touch": true,
   "trailA": 0.4
  },
- "lehti-aurinko": {
-  "level": 21,
-  "quarters": 4,
-  "focus": [
-   30,
-   76
-  ]
+ "aurinko-fi": {
+  "view": "phone",
+  "hud": true,
+  "lang": "fi",
+  "level": 22,
+  "quarters": 3
  },
- "lehti-sammal": {
-  "level": 31,
+ "aurinko-en": {
+  "view": "phone",
+  "hud": true,
+  "lang": "en",
+  "level": 22,
+  "quarters": 3
+ },
+ "sammal-fi": {
+  "view": "phone",
+  "hud": true,
+  "lang": "fi",
+  "level": 32,
+  "quarters": 3
+ },
+ "sammal-en": {
+  "view": "phone",
+  "hud": true,
+  "lang": "en",
+  "level": 32,
+  "quarters": 3
+ },
+ "hunaja-fi": {
+  "view": "phone",
+  "hud": true,
+  "lang": "fi",
+  "level": 73,
   "quarters": 5,
-  "focus": [
-   16,
-   80
-  ]
+  "trailA": 0.4
  },
- "lehti-hunaja": {
-  "level": 72,
-  "quarters": 3,
-  "trailA": 0.4,
-  "focus": [
-   24,
-   44
-  ]
+ "hunaja-en": {
+  "view": "phone",
+  "hud": true,
+  "lang": "en",
+  "level": 73,
+  "quarters": 5,
+  "trailA": 0.4
  }
 }

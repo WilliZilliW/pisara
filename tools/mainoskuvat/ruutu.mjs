@@ -63,7 +63,7 @@ for (const [name, spec] of Object.entries(specs)) {
       pointer.active = true; pointer.sx = tap[0]; pointer.sy = tap[1];
     }
     Sm.show();
-    return { s, ox, oy, tap, focus: spec.focus || null, state: G().state, drops: Sm.info().drops.map(d => d.slice(0, 3).map(x => +x.toFixed(1))) };
+    return { s, ox, oy, tap, state: G().state, drops: Sm.info().drops.map(d => d.slice(0, 3).map(x => +x.toFixed(1))) };
   }, spec);
   await pg.waitForTimeout(500);
   await pg.screenshot({ path: `${out}/${name}.png` });

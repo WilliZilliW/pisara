@@ -32,17 +32,17 @@ Videot (lataa ensin YouTubeen julkisina tai listaamattomina):
 Kuvat (uusi sarja): kuvat-v2/fi Suomi-kampanjaan ja kuvat-v2/en Pohjois-Eurooppaan, kumpaankin 20 kuvaa,
   jotka täyttävät mainosryhmän. Viisi aihetta, kustakin vaaka 1200x628, neliö 1200x1200, pysty 1200x1500 ja
   korkea pysty 1080x1920 (9:16, "tall portrait", mm. YouTube Shorts). Jokainen on hetki oikeasta tasosta, pelattu
-  tason omalla läpipeluuohjeella:
-    kallistus      - puhelimessa taso 5 Reikä lehdessä: pisaraparit liukuvat yhteen reiän ohi
-    kosketus       - puhelimessa taso 64 Oranssi ja violetti: värjätyt pisarat väriporteilla, kosketusmerkki ruudulla
-    lehti-aurinko  - lähikuva tasosta 21 Auringonläikkä
-    lehti-sammal   - lähikuva tasosta 31 Pehmeä sammal: kaksi pisaraa yhtymässä sammaleessa
-    lehti-hunaja   - lähikuva tasosta 72 Kiinniotto: pisara tarttuu hunajakennoon
+  tason omalla läpipeluuohjeella, ja näkyy puhelimen ruudulla kokonaisena:
+    kallistus  - taso 5 Reikä lehdessä: pisaraparit liukuvat yhteen reiän ohi
+    kosketus   - taso 64 Oranssi ja violetti: värjätyt pisarat väriporteilla, pelin oma kosketusmerkki ruudulla
+    aurinko    - taso 22 Kaksi läikkää: pisarat kahden auringonläikän välissä
+    sammal     - taso 32 Sammalsaari: pisarat sammalsaaren ympärillä
+    hunaja     - taso 73 Tahmea silta: hunajaiset pisarat kennoilta kohti reikäriviä
   Tyyli on rauhallinen kuten kuvauksissa: himmeä märkä jälki vauhtiviivojen sijaan, puhelin vain vähän kallellaan,
-  pehmeä valo ja hiljaiset renkaat lammessa. Puhelinkuvissa on pelin yläpalkki kielen mukaan; lähikuvissa ei tekstiä.
+  pehmeä valo ja hiljaiset renkaat lammessa. Ruudulla on pelin yläpalkki kielen mukaan (fi/en).
   Pisara-logo tummalla pohjalla, ei "Lataa"-tekstiä eikä nappeja (Googlen ohje). Kuvat tehdään pelin omalla
   piirrolla komennolla sh tools/mainoskuvat/tee.sh (tarvitsee www/-kansion: sh tools/sovellus.sh); hetket
-  (taso, kuinka pitkälle pelataan, lähikuvan kohta) ovat tiedostossa tools/mainoskuvat/kohtaukset.json.
+  (taso ja kuinka pitkälle pelataan) ovat tiedostossa tools/mainoskuvat/kohtaukset.json.
   Vanhat kuvat (kuvat/ ja kuva-*.jpg) jäävät varalle. Noin kahden viikon jälkeen Ads arvioi jokaisen kuvan
   (Heikko/Hyvä/Paras): vaihda heikot pikkuhiljaa uusiin ja tee lisää parhaiden kaltaisia.
 HTML5 (pelattava mainos): html5/pisara-pelattava-fi.zip Suomi-kampanjaan ja html5/pisara-pelattava-en.zip

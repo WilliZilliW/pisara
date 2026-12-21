@@ -1,4 +1,5 @@
-// composes the ad images in a calm style: a phone or the leaf alone on the dark pond, soft light, the Pisara logo
+// composes the ad images in a calm style: a phone showing a moment of a real level on the dark pond, soft light,
+// the Pisara logo. Every scene in kohtaukset.json becomes one phone picture in each of the four formats.
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
 import { readFileSync, writeFileSync } from 'node:fs';
 const dir = process.argv[2], out = process.argv[3], only = process.argv[4];   // dir holds the screens and leaves ruutu.mjs made
@@ -52,36 +53,20 @@ body { width: var(--w); height: var(--h); overflow: hidden; position: relative; 
 .logo b i { font-style: normal; color: #9fd8f0; }
 .logo.stack { flex-direction: column; }
 .phone { position: absolute; transform-origin: 50% 50%; }
-.l3 { position: absolute; filter: drop-shadow(0 46px 40px rgba(0,0,0,0.6)); }
-.l3 img { width: 100%; height: 100%; display: block; transform-origin: 50% 50%; }
 `;
 const LOGO = { korkea: [80, 100, 120, 100], pysty: [72, 66, 108, 90], nelio: [80, 70, 104, 86], vaaka: [70, 56, 96, 80] };
 const lg = fmt => logo(...LOGO[fmt]);
 const lgSide = fmt => fmt === 'vaaka' ? logo(96, 254, 120, 104) : lg(fmt);
-// phones lean only a little: [centre x, centre y, width, lean]
+// where the phone stands in each format: [centre x, centre y, width]
 const PH = { korkea: [540, 1030, 600], pysty: [600, 860, 490], nelio: [640, 680, 430], vaaka: [900, 410, 300] };
-// the leaf on its own, gently tilted in 3D like a tray on the pond, close up: the scene's focus point (field units)
-// lands at (px, py) in the picture and the tilt turns round it
-function leaf3d({ px, py, w, rx, rz, img, focus }) {
-  const h = w * 164.4 / 104.4, ux = (focus[0] + 2.2) / 104.4, uy = (focus[1] + 2.2) / 164.4;   // the cut-out leaf with its rim
-  const o = `${ux * 100}% ${uy * 100}%`;
-  return `<div class="l3" style="left:${px - ux * w}px;top:${py - uy * h}px;width:${w}px;height:${h}px;perspective:2600px;perspective-origin:${o}">
-    <img src="${img}" style="transform-origin:${o};transform:rotateX(${rx}deg) rotateZ(${rz}deg)"></div>`;
-}
-const L3 = {
-  korkea: [540, 1080, 1700, 22, -5], pysty: [600, 880, 1600, 22, -5], nelio: [620, 700, 1400, 24, -5], vaaka: [760, 400, 1300, 40, -84],
-};
 const scene = name => JSON.parse(readFileSync(`${dir}/${name}.json`, 'utf8'));
+const NAMES = Object.keys(JSON.parse(readFileSync(new URL('kohtaukset.json', import.meta.url), 'utf8')));
 const PAGES = {};
-for (const t of ['aurinko', 'sammal', 'hunaja'])
-  PAGES[`lehti-${t}`] = Object.fromEntries(Object.entries(L3).map(([f, [cx, cy, w, rx, rz]]) =>
-    [f, () => lg(f) + leaf3d({ px: cx, py: cy, w, rx, rz, img: `lehti-${t}-leikattu.png`, focus: scene(`lehti-${t}`).focus })]));
-for (const lang of ['fi', 'en']) {
-  PAGES[`kallistus-${lang}`] = Object.fromEntries(Object.entries(PH).map(([f, [cx, cy, w]]) =>
-    [f, () => lgSide(f) + phone({ cx, cy, w, angle: -4, rx: 4, ry: -6, screen: `kallistus-${lang}.png` })]));
-  PAGES[`kosketus-${lang}`] = Object.fromEntries(Object.entries(PH).map(([f, [cx, cy, w]]) =>
-    [f, () => lgSide(f) + phone({ cx, cy, w, angle: 4, rx: 4, ry: 6, screen: `kosketus-${lang}.png`, tap: scene(`kosketus-${lang}`).tap })]));
-}
+NAMES.forEach((name, i) => {
+  const lean = i % 4 < 2 ? -4 : 4;   // the phones lean a little, one way and then the other, scene by scene
+  PAGES[name] = Object.fromEntries(Object.entries(PH).map(([f, [cx, cy, w]]) =>
+    [f, () => lgSide(f) + phone({ cx, cy, w, angle: lean, rx: 4, ry: lean * 1.5, screen: `${name}.png`, tap: scene(name).tap })]));
+});
 const b = await chromium.launch();
 for (const [name, pages] of Object.entries(PAGES)) {
   for (const [fmt, fn] of Object.entries(pages)) {
